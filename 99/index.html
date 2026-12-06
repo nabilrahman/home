@@ -92,20 +92,26 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
 .row{display:flex;gap:8px;margin-top:14px}
 @media(max-width:1180px) and (min-width:601px){#card{top:150px;max-height:calc(100% - 230px)}}
 @media(max-width:760px){.top{grid-template-columns:auto minmax(0,1fr)}.top .seg{grid-column:1/-1;justify-self:start}}
+.sm{display:none}
+#cx{all:unset;float:right;width:38px;height:38px;margin:-10px -12px 0 6px;display:grid;place-items:center;font:26px/1 Jost,sans-serif;color:var(--dim);cursor:pointer;border-radius:19px}#cx:hover{color:var(--ink)}#cx:focus-visible{outline:2px solid var(--gold)}
+#hint{position:fixed;left:50%;width:max-content;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 16px;border-radius:18px;background:rgba(10,11,24,.72);border:1px solid rgba(255,210,122,.35);color:var(--ink);font:14px/1.3 Jost,sans-serif;text-align:center;z-index:5;opacity:0;pointer-events:none;transition:opacity .8s}#hint.in{opacity:1}
 @media(max-width:600px){
+ .tog{flex-wrap:nowrap;gap:4px}.tog button{padding:0 9px;font-size:12.5px;height:32px;white-space:nowrap}.lg{display:none}.sm{display:inline}
+ #card{max-height:44vh}
  .allah{font-size:44px}.top p{font-size:14px}#q{flex:1 1 100%;width:auto}.spd{display:none}.seg button{padding:0 12px}
- #card{left:8px;right:8px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:52vh;padding:16px 18px}.ar{font-size:40px}
+ #card{left:8px;right:8px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;padding:16px 18px}.ar{font-size:40px}
 }
 </style></head><body>
 <canvas id="gl" aria-label="A three-dimensional map of the Milky Way with the 99 names of Allah placed on real stars, planets, moons, nebulae and clusters"></canvas>
 <canvas id="ov" aria-hidden="true"></canvas>
 <div id="load">Loading the galaxy…</div>
 <button id="pill" aria-expanded="false" aria-controls="drawer">Explore<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+<div id="hint" aria-hidden="true"></div>
 <nav id="tour" aria-label="Go through the names one by one">
  <div class="tbar"><button class="arw" id="prev" aria-label="Previous name"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button id="tname" aria-live="polite" aria-label="About this name"><span class="tnum" id="tnum"></span><span class="tar" id="tar" hidden></span><span class="ten" id="ten"></span><span class="ttr" id="ttr" hidden></span><span class="tob" id="tob" hidden></span></button>
   <button class="arw" id="next" aria-label="Next name"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
- <div class="tog" role="group" aria-label="Show"><span class="mode" role="group" aria-label="What to explore"><button id="mU" aria-pressed="true">Universe</button><button id="mB" aria-pressed="false">Body</button></span><button id="tgAr" aria-pressed="false">Arabic</button><button id="tgTr" aria-pressed="false">Transliteration</button><button id="tgOb" aria-pressed="false">Objects</button></div>
+ <div class="tog" role="group" aria-label="Show"><span class="mode" role="group" aria-label="What to explore"><button id="mU" aria-pressed="true">Universe</button><button id="mB" aria-pressed="false">Body</button></span><button id="tgAr" aria-pressed="false">Arabic</button><button id="tgTr" aria-pressed="false"><span class="lg">Transliteration</span><span class="sm">Pronounce</span></button><button id="tgOb" aria-pressed="false">Objects</button></div>
 </nav>
 <section id="drawer" aria-label="Explore the names">
  <div class="inner">
@@ -113,7 +119,7 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
   <div class="top">
    <button class="allah" id="allah" aria-label="Allah: about the name above the sky"><span class="ar-only">الله</span><span class="en-word">Allah</span></button>
    <div><h1>The Ninety-Nine Names<b class="ar-only">الأسماء الحسنى</b></h1>
-    <p class="bonly">A human body drawn in light: brain and nerves, heart and vessels, lungs, organs, bones and muscle. Each name is placed in the part whose work shows something of its meaning. "And in yourselves. Do you not see?" (51:21). Drag to turn, scroll or pinch to zoom, tap any gold point.</p>
+    <p class="bonly">A human body drawn in light: brain and nerves, heart and vessels, lungs, organs, bones and muscle. Each name is placed in the part whose work shows something of its meaning. "And in yourselves. Do you not see?" (51:21). Drag to turn, scroll or pinch to zoom, tap any name.</p>
     <p class="uonly">Our real galaxy, from its spiral arms down to our planets. Each name sits on a real object whose nature fits its meaning: mercy on the Sun, knowledge on nebulae, majesty on giant stars, paired names on double stars. Drag to turn, scroll or pinch to zoom, right-drag or two fingers to pan, tap any light.</p></div>
    <div class="seg uonly" role="group" aria-label="Scale"><button data-v="solar" aria-pressed="true">Solar System</button><button data-v="near">Neighbourhood</button><button data-v="galaxy">Galaxy</button></div>
   </div>
@@ -132,6 +138,7 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
  </div>
 </section>
 <aside id="card" hidden>
+ <button id="cx" aria-label="Close">×</button>
  <div class="meta" id="cMeta"></div>
  <div class="ar ar-only" id="cAr"></div>
  <h3 id="cTr"></h3><p class="en" id="cEn"></p>
@@ -454,7 +461,8 @@ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.002,60000
 const composer=new THREE.EffectComposer(R3);const RP=new THREE.RenderPass(scene,camera);composer.addPass(RP);
 const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(512,512),1.05,.6,.22);composer.addPass(bloom);
 let W=1,H=1,FOC=1;const U3={uScale:{value:1},uPR:{value:PR},uT:{value:0}};
-function size(){W=innerWidth;H=innerHeight;R3.setSize(W,H);composer.setSize(W,H);camera.aspect=W/H;camera.updateProjectionMatrix();FOC=H/2/Math.tan(25*rad);U3.uScale.value=FOC*PR;ov.width=W*PR;ov.height=H*PR;ox.setTransform(PR,0,0,PR,0,0)}
+let HIT=[],TOL=12,LS=12.5,VO=0;
+function size(){W=innerWidth;H=innerHeight;LS=W<=600?14:12.5;camera.clearViewOffset();VO=0;R3.setSize(W,H);composer.setSize(W,H);camera.aspect=W/H;camera.updateProjectionMatrix();FOC=H/2/Math.tan(25*rad);U3.uScale.value=FOC*PR;ov.width=W*PR;ov.height=H*PR;ox.setTransform(PR,0,0,PR,0,0)}
 const resizeObs=new ResizeObserver(size);resizeObs.observe(document.body);size();
 const LD=['#include <common>\n#include <logdepthbuf_pars_vertex>\n','\n#include <logdepthbuf_vertex>\n','#include <logdepthbuf_pars_fragment>\n','\n#include <logdepthbuf_fragment>\n'];
 const PTV=LD[0]+`attribute float size;attribute float minpx;attribute float fade;attribute vec3 color;uniform float uScale;uniform float uPR;uniform float uMax;uniform float uNear;uniform float uK;varying vec3 vC;varying float vA;varying float vS;
@@ -569,7 +577,7 @@ const filt=new Set(),LT={halo:0,centre:0,core:3,sun:1,giant:1,nebula:.9,binary:1
 const camP=new THREE.Vector3();
 function placeCam(){CY=Math.cos(cam.yaw);SY=Math.sin(cam.yaw);CP=Math.cos(cam.pitch);SP=Math.sin(cam.pitch);const f=[CP*SY,CP*CY,-SP];
  camera.position.set(cam.T.x-f[0]*cam.dist,cam.T.y-f[1]*cam.dist,cam.T.z-f[2]*cam.dist);camera.up.set(SP*SY,SP*CY,CP);camera.lookAt(cam.T.x,cam.T.y,cam.T.z);camP.copy(camera.position);sky.position.copy(camP)}
-function proj(b){const dx=b.x-camP.x,dy=b.y-camP.y,dz=b.z-camP.z,d=dx*CP*SY+dy*CP*CY-dz*SP;if(d<.002){b.S=0;return}const s=FOC/d;b.S=s;b.D=d;b.X=W/2+(dx*CY-dy*SY)*s;b.Y=H/2-(dx*SP*SY+dy*SP*CY+dz*CP)*s}
+function proj(b){const dx=b.x-camP.x,dy=b.y-camP.y,dz=b.z-camP.z,d=dx*CP*SY+dy*CP*CY-dz*SP;if(d<.002){b.S=0;return}const s=FOC/d;b.S=s;b.D=d;b.X=W/2+(dx*CY-dy*SY)*s;b.Y=H/2-VO-(dx*SP*SY+dy*SP*CY+dz*CP)*s}
 
 // ---------- simulation ----------
 function step(dt){
@@ -614,7 +622,7 @@ function sync(t){
 // ---------- overlay: names and rings ----------
 const minPx={sun:2.2,giant:2.6,binary:1.8,core:1.8,planet:1.3,earth:1.6,moon:1,comet:1.6,centre:2.5,nebula:6,halo:5};
 const PRI={centre:0,halo:1,sun:2,giant:3,nebula:4,earth:5,binary:6,comet:6,core:7,planet:8,moon:9};
-function overlay(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
+function overlay(){HIT.length=0;ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
  const S0=FOC/cam.dist;
  if(showObj){ox.font='italic 13px Jost, sans-serif';for(const a of CTX){if(a.arm&&S0>1.2)continue;proj(a);if(!a.S||a.X<0||a.X>W||a.Y<0||a.Y>H)continue;ox.globalAlpha=a.arm?Math.min(1,(1.2-S0)*2):.8;ox.lineWidth=3;ox.strokeStyle='rgba(2,3,9,.8)';ox.strokeText(a.nm,a.X,a.Y);ox.fillStyle='#bdb6e0';ox.fillText(a.nm,a.X,a.Y)}ox.globalAlpha=1}
  for(const b of B)proj(b);
@@ -626,23 +634,23 @@ function overlay(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='
  for(const b of cand){const strong=b===sel||b===hov,named=typeof b.n==='number',pair=b.kind==='binary'&&b.S<60&&!strong;
   const pr=pair?[b,b.mate]:[b],J=f=>pr.map(f).join(' · '),L=[];
   if(named){if(showAr)L.push([J(x=>x.ar),`${strong?20:16}px Amiri, serif`,strong?25:21,strong?'#ffe3a6':'#f3ecda']);
-   L.push([J(x=>x.en),`${strong?15:12.5}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#f3ecda']);
+   L.push([J(x=>x.en),`${strong?16:LS}px Jost, sans-serif`,strong?19:LS+3,strong?'#ffe3a6':'#f3ecda']);
    if(showTr)L.push([J(x=>x.tr),`${strong?12.5:11}px Jost, sans-serif`,14,'#cfc9dc']);
    if(showObj&&b.obj)L.push([pair?b.obj.replace(/ A$| Aa$/,''):b.obj,`italic ${strong?12.5:11}px Jost, sans-serif`,14,'#9d99b2'])}
-  else L.push([b.tr,`${strong?15:12.5}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#d9d3c4']);
+  else L.push([b.tr,`${strong?16:LS}px Jost, sans-serif`,strong?19:LS+3,strong?'#ffe3a6':'#d9d3c4']);
   const R=b.spr?Math.max(b.size*b.S*.6,10):Math.max(b.r*b.S,minPx[b.kind]);let y=b.Y+R+7;
   let w=0,h=0;for(const l of L){ox.font=l[1];w=Math.max(w,ox.measureText(l[0]).width);h+=l[2]}
-  if(!free(b.X-w/2-2,y,w+4,h)&&!strong)continue;
+  if(!free(b.X-w/2-2,y,w+4,h)&&!strong)continue;HIT.push([b.X-w/2-9,y-7,w+18,h+14,b]);
   for(const l of L){ox.font=l[1];ox.strokeText(l[0],b.X,y);ox.fillStyle=l[3];ox.fillText(l[0],b.X,y);y+=l[2]}}}
 
 let last=performance.now(),evAcc=0,relAcc=0,started=false;
-function frame(t){const real=Math.min(.05,(t-last)/1000),dt=real*(paused?0:speed);last=t;if(mode==='b')bodyStep(real);else{simT+=dt;step(dt);evAcc+=dt;if(evAcc>.25){evAcc=0;events()}}
+function frame(t){liftView();const real=Math.min(.05,(t-last)/1000),dt=real*(paused?0:speed);last=t;if(mode==='b')bodyStep(real);else{simT+=dt;step(dt);evAcc+=dt;if(evAcc>.25){evAcc=0;events()}}
  if(cam.auto&&!ptrs.size)cam.yaw+=real*.035;
  const tg=sel&&follow&&sel.kind!=='allah'?sel:goal;if(tg){cam.T.x+=(tg.x-cam.T.x)*.08;cam.T.y+=(tg.y-cam.T.y)*.08;cam.T.z+=(tg.z-cam.T.z)*.08}
  if(cam.tpitch!=null){cam.pitch+=(cam.tpitch-cam.pitch)*.03;if(Math.abs(cam.tpitch-cam.pitch)<.002)cam.tpitch=null}
  const gap=tg?Math.hypot(tg.x-cam.T.x,tg.y-cam.T.y,tg.z-cam.T.z):0,want=Math.max(cam.tdist,gap*.9);cam.dist*=Math.pow(want/cam.dist,started?.08:.025);
  placeCam();if(mode==='b'){composer.render();overlayB()}else{sync(t);composer.render();overlay()}
- if(!started){started=true;$('load').classList.add('gone');setTimeout(()=>{$('pill').classList.add('in');$('tour').classList.add('in')},1800)}
+ if(!started){started=true;$('load').classList.add('gone');setTimeout(()=>{$('pill').classList.add('in');$('tour').classList.add('in');hintOn()},1800)}
  if(mode==='u'&&sel&&++relAcc>20){relAcc=0;renderRel()}
  requestAnimationFrame(frame)}
 
@@ -673,7 +681,7 @@ function renderRel(){const b=sel,L=[];if(!b)return;
  if(b.kind==='comet'){const gs=G.filter(g=>dist3(b,g)<16);if(gs.length)L.push(`In the pull of ${gs.map(lk).join(', ')}`);const dx=b.x-SUNP.x,dy=b.y-SUNP.y,dz=b.z-SUNP.z;L.push(`${dx*b.vx+dy*b.vy+dz*b.vz>0?'Leaving':'Approaching'} the solar system`)}
  $('rel').innerHTML=L.map(x=>`<li>${x}</li>`).join('')}
 document.addEventListener('click',e=>{const t=e.target.closest('.lk');if(t){mode==='b'?selB(BY[t.dataset.n]):select(by[t.dataset.n])}});
-$('allah').onclick=()=>mode==='b'?selB(BALLAH):select(ALLAH);$('close').onclick=()=>select(null);
+$('allah').onclick=()=>mode==='b'?selB(BALLAH):select(ALLAH);$('close').onclick=$('cx').onclick=()=>select(null);
 $('follow').onclick=()=>{follow=!follow;$('follow').setAttribute('aria-pressed',follow)};
 function openDrawer(o){document.body.classList.toggle('dopen',o);$('pill').setAttribute('aria-expanded',o);if(o&&narrow())select(null)}
 $('pill').onclick=()=>openDrawer(true);$('shut').onclick=()=>openDrawer(false);
@@ -682,16 +690,16 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='
 
 // ---------- pointer ----------
 const ptrs=new Map();let moved=0,pinch=null,panMode=false;
-function pick(x,y){let best=null,bd=1e9;for(const b of B){if(!b.S)continue;const R=b.spr?Math.max(b.size*b.S*.5,10):Math.max(b.r*b.S,5),d=Math.hypot(b.X-x,b.Y-y)-R;if(d<12&&d<bd){bd=d;best=b}}return best}
+function pick(x,y){for(let i=0;i<HIT.length;i++){const q=HIT[i];if(x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3])return q[4]}let best=null,bd=1e9;for(const b of B){if(!b.S)continue;const R=b.spr?Math.max(b.size*b.S*.5,10):Math.max(b.r*b.S,5),d=Math.hypot(b.X-x,b.Y-y)-R;if(d<TOL&&d<bd){bd=d;best=b}}return best}
 function pan(dx,dy){const s=FOC/cam.dist,r=[CY,-SY,0],u=[SP*SY,SP*CY,CP];cam.T.x+=(-r[0]*dx+u[0]*dy)/s;cam.T.y+=(-r[1]*dx+u[1]*dy)/s;cam.T.z+=(-r[2]*dx+u[2]*dy)/s;follow=false;goal=null;$('follow').setAttribute('aria-pressed','false');setView(null)}
 gl.addEventListener('contextmenu',e=>e.preventDefault());
-gl.addEventListener('pointerdown',e=>{gl.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;panMode=e.button===2||e.shiftKey;gl.classList.add('drag');cam.tpitch=null;started&&(cam.tdist=cam.dist);
+gl.addEventListener('pointerdown',e=>{TOL=e.pointerType==='mouse'?12:26;hintOff();gl.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;panMode=e.button===2||e.shiftKey;gl.classList.add('drag');cam.tpitch=null;started&&(cam.tdist=cam.dist);
  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,dist:cam.dist,mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}});
 gl.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p){hov=mode==='b'?pickB(e.clientX,e.clientY):pick(e.clientX,e.clientY);gl.classList.toggle('hov',!!hov);return}
  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
  if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cam.dist=cam.tdist=Math.max(.6,Math.min(9000,pinch.dist*pinch.d/(Math.hypot(a.x-b.x,a.y-b.y)||1)));pan(mx-pinch.mx,my-pinch.my);pinch.mx=mx;pinch.my=my;moved+=10}
- else if(ptrs.size===1&&moved>4){if(panMode)pan(dx,dy);else{cam.yaw-=dx*.005;cam.pitch=Math.max(-1.52,Math.min(1.52,cam.pitch+dy*.005))}}});
-const upH=e=>{const had=ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)gl.classList.remove('drag');if(had&&e.type==='pointerup'&&moved<5&&!ptrs.size){mode==='b'?selB(pickB(e.clientX,e.clientY)):select(pick(e.clientX,e.clientY))}};
+ else if(ptrs.size===1&&moved>(e.pointerType==='mouse'?4:10)){if(panMode)pan(dx,dy);else{cam.yaw-=dx*.005;cam.pitch=Math.max(-1.52,Math.min(1.52,cam.pitch+dy*.005))}}});
+const upH=e=>{const had=ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)gl.classList.remove('drag');if(had&&e.type==='pointerup'&&moved<(e.pointerType==='mouse'?5:18)&&!ptrs.size){mode==='b'?selB(pickB(e.clientX,e.clientY)):select(pick(e.clientX,e.clientY))}};
 gl.addEventListener('pointerup',upH);gl.addEventListener('pointercancel',upH);
 gl.addEventListener('wheel',e=>{e.preventDefault();cam.dist=cam.tdist=Math.max(.6,Math.min(9000,cam.dist*Math.exp(e.deltaY*.0015)));setView(null)},{passive:false});
 
@@ -707,9 +715,12 @@ const named=B.filter(b=>typeof b.n==='number'||b.n==='E');
 function find(v){const q=norm(v);if(!q)return null;if(/^\d+$/.test(v.trim()))return by[+v];return named.find(b=>norm(b.tr)===q)||named.find(b=>norm(b.tr).startsWith(q))||named.find(b=>norm(b.en).includes(q)||norm(b.obj||'').includes(q)||norm(b.ar).includes(q))}
 $('q').addEventListener('input',e=>{const b=named.find(b=>b.tr===e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=find(e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}}});
+function hintOn(){const h=$('hint');h.textContent=matchMedia('(pointer:coarse)').matches?'Tap any name to open it. Drag to turn, pinch to zoom.':'Click any name to open it. Drag to turn, scroll to zoom.';h.classList.add('in');setTimeout(hintOff,9000)}
+function hintOff(){$('hint').classList.remove('in')}
+function liftView(){const vt=(W<=600&&!card.hidden)?Math.min(card.offsetHeight*.45,H*.22):0;if(Math.abs(vt-VO)>.5){VO+=(vt-VO)*.12;camera.setViewOffset(W,H,0,VO,W,H)}else if(!vt&&VO){VO=0;camera.clearViewOffset()}}
 // ---------- tour: Allah, then the 99 one by one ----------
 function tourShow(){const b=tix?(mode==='b'?BY[tix]:by[tix]):null;
- $('tnum').textContent=tix?`${tix} of 99`:'The name above all';
+ $('tnum').textContent=(tix?`${tix} of 99`:'The name above all')+' · tap for meaning';
  $('ten').textContent=tix?b.en:'Allah';$('tar').textContent=tix?b.ar:'الله';$('tar').hidden=!showAr;
  $('ttr').textContent=tix?b.tr:mode==='b'?'"And in yourselves. Do you not see?" (51:21)':'The name of the Essence, who is above the sky';$('ttr').hidden=!(showTr||!tix);
  $('tob').textContent=tix?(mode==='b'?'in '+b.part:'on '+b.obj):'';$('tob').hidden=!(showObj&&tix)}
@@ -1087,8 +1098,8 @@ function bodyStep(real){const dt=real*(paused?0:speed);bT+=dt;
  const mc=MK.geometry.attributes.color;BL.forEach((e,j)=>{const k=dimB(e)*(e===sel?1.6:e===hov?1.3:.75+.25*Math.sin(bT*1.4+j));const c=col3(e===sel?'#ffd27a':SYS[e.sys].c,k);const g=col3('#ffe2a0',k);mc.setXYZ(j,(c[0]+g[0])/2,(c[1]+g[1])/2,(c[2]+g[2])/2)});mc.needsUpdate=true;
  const P=BTH.geometry.attributes.position;let m=0;if(sel&&sel.n!=='A')for(const o of BL)if(o!==sel&&o.sys===sel.sys&&m<30){P.setXYZ(m*2,sel.x,sel.y,sel.z);P.setXYZ(m*2+1,o.x,o.y,o.z);m++}BTH.geometry.setDrawRange(0,m*2);P.needsUpdate=true;
  bloom.strength=.7;focusFade()}
-function pickB(x,y){let best=null,bd=1e9;for(const e of BL){if(!e.S)continue;const d=Math.hypot(e.X-x,e.Y-y);if(d<14&&d<bd){bd=d;best=e}}return best}
-function overlayB(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
+function pickB(x,y){for(let i=0;i<HIT.length;i++){const q=HIT[i];if(x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3])return q[4]}let best=null,bd=1e9;for(const e of BL){if(!e.S)continue;const d=Math.hypot(e.X-x,e.Y-y);if(d<TOL+2&&d<bd){bd=d;best=e}}return best}
+function overlayB(){HIT.length=0;ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
  for(const e of BL)proj(e);
  for(const e of[sel,hov])if(e&&e.S&&e.n!=='A'){ox.strokeStyle=e===sel?'rgba(255,210,122,.9)':'rgba(255,255,255,.45)';ox.lineWidth=1.3;ox.beginPath();ox.arc(e.X,e.Y,9,0,TAU);ox.stroke()}
  const boxes=[],free=(x,y,w,h)=>{for(const q of boxes)if(x<q[0]+q[2]&&x+w>q[0]&&y<q[1]+q[3]&&y+h>q[1])return false;boxes.push([x,y,w,h]);return true};
@@ -1096,11 +1107,11 @@ function overlayB(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline=
  ox.lineWidth=3.5;ox.strokeStyle='rgba(2,3,9,.85)';
  for(const e of cand){const strong=e===sel||e===hov,L=[];
   if(showAr)L.push([e.ar,`${strong?20:15}px Amiri, serif`,strong?25:20,strong?'#ffe3a6':'#f3ecda']);
-  L.push([e.en,`${strong?15:12}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#f3ecda']);
+  L.push([e.en,`${strong?16:LS}px Jost, sans-serif`,strong?19:LS+3,strong?'#ffe3a6':'#f3ecda']);
   if(showTr)L.push([e.tr,`${strong?12.5:11}px Jost, sans-serif`,14,'#cfc9dc']);
   if(showObj)L.push([e.part,`italic ${strong?12.5:11}px Jost, sans-serif`,14,'#9d99b2']);
   let y=e.Y+8,w=0,h=0;for(const l of L){ox.font=l[1];w=Math.max(w,ox.measureText(l[0]).width);h+=l[2]}
-  if(!free(e.X-w/2-2,y,w+4,h)&&!strong)continue;
+  if(!free(e.X-w/2-2,y,w+4,h)&&!strong)continue;HIT.push([e.X-w/2-9,y-7,w+18,h+14,e]);
   for(const l of L){ox.font=l[1];ox.strokeText(l[0],e.X,y);ox.fillStyle=l[3];ox.fillText(l[0],e.X,y);y+=l[2]}}}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function selB(e){sel=e;if(!e){card.hidden=true;return}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=e.n==='A';openDrawer(false);
