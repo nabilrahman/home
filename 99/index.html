@@ -92,11 +92,31 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
 .row{display:flex;gap:8px;margin-top:14px}
 @media(max-width:1180px) and (min-width:601px){#card{top:150px;max-height:calc(100% - 230px)}}
 @media(max-width:760px){.top{grid-template-columns:auto minmax(0,1fr)}.top .seg{grid-column:1/-1;justify-self:start}}
-.sm{display:none}
+#dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;z-index:5;opacity:0;transition:opacity .35s}#dock.in{opacity:1}
+body.dopen #dock{opacity:0;pointer-events:none}
+#dock button{all:unset;box-sizing:border-box;height:44px;padding:0 15px;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:rgba(10,11,24,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:500 14.5px Jost,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+#dock button:hover{border-color:rgba(255,210,122,.5)}#dock button:focus-visible{outline:2px solid var(--gold)}#dock button[aria-pressed=true]{border-color:rgba(255,210,122,.6);background:rgba(255,210,122,.16)}
+#dock #pill{position:static;transform:none;opacity:1}
+.tog{position:relative}#showPop{position:absolute;top:38px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px;border-radius:20px;background:rgba(10,11,24,.9);border:1px solid var(--line);white-space:nowrap}#showPop[hidden]{display:none}
+#cMed{margin:8px 0 12px}#cMed p{margin:0 0 8px;font-size:15.5px;line-height:1.4}#cMed span{display:block;font:500 11.5px Jost,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:1px}#cMed b{font-weight:400}
+#cMore{display:none}
+#card.peek{max-height:none;overflow:hidden;cursor:pointer;padding-bottom:12px}#card.peek>*:not(#cx):not(#cMeta):not(#cTr):not(#cMed):not(#cMore){display:none!important}#card.peek #cMed{margin-bottom:4px}#card.peek #cMed p{font-size:14.5px;margin-bottom:5px}
+#card.peek #cMore{all:unset;display:block;font:500 13px Jost,sans-serif;color:var(--gold);cursor:pointer;padding:2px 0}
+#list{position:fixed;inset:0;z-index:9;background:rgba(6,7,16,.97);overflow:auto;-webkit-overflow-scrolling:touch}#list[hidden],#welcome[hidden]{display:none}
+#list header{position:sticky;top:0;background:rgba(6,7,16,.98);padding:max(14px,env(safe-area-inset-top)) 16px 10px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;max-width:640px;margin:0 auto;border-bottom:1px solid var(--line)}
+#list h2{font:500 20px Jost,sans-serif;margin:0;color:var(--ink)}#lx{all:unset;width:44px;height:44px;display:grid;place-items:center;font:28px/1 Jost,sans-serif;color:var(--dim);cursor:pointer;border-radius:22px}#lx:focus-visible{outline:2px solid var(--gold)}
+#lq{grid-column:1/-1;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);font:16px Jost,sans-serif;padding:0 16px;outline:none}#lq:focus{border-color:var(--gold)}
+#lrows{max-width:640px;margin:0 auto;padding:4px 8px 40px}
+.li{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px 1fr auto;column-gap:8px;align-items:center;width:100%;min-height:56px;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;color:var(--ink)}.li:hover,.li:focus-visible{background:rgba(255,210,122,.08)}.li.cur{background:rgba(255,210,122,.13)}
+.li i{font:normal 13px Jost,sans-serif;color:var(--dim);text-align:right}.li b{font:500 16.5px/1.2 Jost,sans-serif;display:block}.li small{font:13px Jost,sans-serif;color:var(--dim);display:block}.li em{font:normal 22px Amiri,serif;color:#f3ecda}
+#welcome{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:rgba(3,4,12,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:20px}
+.wp{max-width:400px;background:rgba(10,11,24,.94);border:1px solid var(--line);border-radius:22px;padding:26px 24px 22px;color:var(--ink);font:16px/1.45 Jost,sans-serif;text-align:center}.wp .wa{font:700 30px Amiri,serif;color:#ffe3a6;margin:0}.wp h2{font:500 24px Jost,sans-serif;margin:2px 0 10px}.wp p{margin:0 0 12px}.wp ul{text-align:left;margin:0 0 18px;padding-inline-start:20px;color:#d9d3c4}.wp li{margin-bottom:5px}
+.wb{display:flex;flex-direction:column;gap:8px}.wb button{all:unset;box-sizing:border-box;height:48px;border-radius:24px;text-align:center;font:500 16px Jost,sans-serif;cursor:pointer;border:1px solid rgba(255,210,122,.6)}.wb button[hidden]{display:none}#wgo{background:rgba(255,210,122,.9);color:#141008}#wcont{color:var(--ink)}.wb button:focus-visible{outline:2px solid #fff}
+#hint.tap{pointer-events:auto;cursor:pointer}
 #cx{all:unset;float:right;width:38px;height:38px;margin:-10px -12px 0 6px;display:grid;place-items:center;font:26px/1 Jost,sans-serif;color:var(--dim);cursor:pointer;border-radius:19px}#cx:hover{color:var(--ink)}#cx:focus-visible{outline:2px solid var(--gold)}
 #hint{position:fixed;left:50%;width:max-content;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 16px;border-radius:18px;background:rgba(10,11,24,.72);border:1px solid rgba(255,210,122,.35);color:var(--ink);font:14px/1.3 Jost,sans-serif;text-align:center;z-index:5;opacity:0;pointer-events:none;transition:opacity .8s}#hint.in{opacity:1}
 @media(max-width:600px){
- .tog{flex-wrap:nowrap;gap:4px}.tog button{padding:0 9px;font-size:12.5px;height:32px;white-space:nowrap}.lg{display:none}.sm{display:inline}
+ .tog button{height:34px;font-size:13.5px}#dock{gap:5px}#dock button{padding:0 13px;font-size:14px}
  #card{max-height:44vh}
  .allah{font-size:44px}.top p{font-size:14px}#q{flex:1 1 100%;width:auto}.spd{display:none}.seg button{padding:0 12px}
  #card{left:8px;right:8px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;padding:16px 18px}.ar{font-size:40px}
@@ -105,13 +125,15 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
 <canvas id="gl" aria-label="A three-dimensional map of the Milky Way with the 99 names of Allah placed on real stars, planets, moons, nebulae and clusters"></canvas>
 <canvas id="ov" aria-hidden="true"></canvas>
 <div id="load">Loading the galaxy…</div>
-<button id="pill" aria-expanded="false" aria-controls="drawer">Explore<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+<div id="dock"><button id="home" aria-label="Back to the start">Start</button><button id="lst" aria-haspopup="dialog">Names</button><button id="play" aria-pressed="false">Play</button><button id="pill" aria-expanded="false" aria-controls="drawer">More<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button></div>
+<section id="list" hidden role="dialog" aria-label="All the names"><header><h2>The Ninety-Nine Names</h2><button id="lx" aria-label="Close">×</button><input id="lq" placeholder="Search a name" autocomplete="off" aria-label="Search a name"></header><div id="lrows"></div></section>
+<section id="welcome" hidden role="dialog" aria-label="Welcome"><div class="wp"><p class="wa">الأسماء الحسنى</p><h2>The Ninety-Nine Names</h2><p>Each name of Allah is placed on a real object in our galaxy, and in a part of the human body, where its meaning can be reflected on.</p><ul><li>Tap any name to read its meaning.</li><li>Use the arrows, or swipe the card, to go through the names one by one.</li><li>Switch between the Universe and the Body at the top.</li></ul><div class="wb"><button id="wgo">Begin</button><button id="wcont" hidden></button></div></div></section>
 <div id="hint" aria-hidden="true"></div>
 <nav id="tour" aria-label="Go through the names one by one">
  <div class="tbar"><button class="arw" id="prev" aria-label="Previous name"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button id="tname" aria-live="polite" aria-label="About this name"><span class="tnum" id="tnum"></span><span class="tar" id="tar" hidden></span><span class="ten" id="ten"></span><span class="ttr" id="ttr" hidden></span><span class="tob" id="tob" hidden></span></button>
   <button class="arw" id="next" aria-label="Next name"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
- <div class="tog" role="group" aria-label="Show"><span class="mode" role="group" aria-label="What to explore"><button id="mU" aria-pressed="true">Universe</button><button id="mB" aria-pressed="false">Body</button></span><button id="tgAr" aria-pressed="false">Arabic</button><button id="tgTr" aria-pressed="false"><span class="lg">Transliteration</span><span class="sm">Pronounce</span></button><button id="tgOb" aria-pressed="false">Objects</button></div>
+ <div class="tog" role="group" aria-label="Show"><span class="mode" role="group" aria-label="What to explore"><button id="mU" aria-pressed="true">Universe</button><button id="mB" aria-pressed="false">Body</button></span><button id="showBtn" aria-expanded="false" aria-controls="showPop">Show ▾</button><span id="showPop" hidden><button id="tgAr" aria-pressed="false">Arabic</button><button id="tgTr" aria-pressed="false">Pronunciation</button><button id="tgOb" aria-pressed="false">Objects</button></span></div>
 </nav>
 <section id="drawer" aria-label="Explore the names">
  <div class="inner">
@@ -135,6 +157,7 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
   <h2 class="sub uonly">Happening now</h2><ol id="feed" class="uonly" aria-live="polite"></ol>
   <p class="fine bonly">The names belong to Allah, of whom it is said "There is nothing like unto Him" (42:11). This is not a picture of Him; it is a reflection on His signs in us. No classical text maps all ninety-nine names onto the body. Where a verse, a hadith or the Arabic root makes a link, the card cites it; where none does, the card says it is a reflection. The anatomy is simplified.</p>
   <p class="fine uonly">A contemplation, not a cosmology: the names belong to the One, who is above creation and not part of it, which is why الله is written here above the sky rather than placed in it. Directions are true; distances inside 10,000 light years are compressed so near stars don't crowd the Sun. Numbered as in the list narrated by al-Tirmidhi.</p>
+<p class="fine">The lines “In Him” and “To grow in us” on each card summarise the counsels in al-Ghazali’s al-Maqsad al-Asna. They are a paraphrase, not a quotation.</p>
  </div>
 </section>
 <aside id="card" hidden>
@@ -142,6 +165,7 @@ h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
  <div class="meta" id="cMeta"></div>
  <div class="ar ar-only" id="cAr"></div>
  <h3 id="cTr"></h3><p class="en" id="cEn"></p>
+ <div id="cMed"><p><span>In Him</span><b id="m1"></b></p><p><span>To grow in us</span><b id="m2"></b></p></div><button id="cMore">Read more</button>
  <p class="obj" id="cObj"></p><p class="fact" id="cFact"></p>
  <p class="note" id="cNote" hidden></p><p class="why" id="cWhy"></p>
  <h4 id="relH">Interacting now</h4><ul id="rel"></ul>
@@ -659,7 +683,7 @@ const card=$('card');
 const ZOOM={moon:2.2,planet:5,earth:3,binary:8,core:40,comet:20,sun:14,nebula:75,giant:22,halo:160,centre:150};
 const ly=d=>d?` · ${d<100?d:(Math.round(d/(d<1000?10:100))*(d<1000?10:100)).toLocaleString('en')} light years from the Sun`:'';
 const narrow=()=>innerWidth<=600;
-function select(b){sel=b;if(!b){card.hidden=true;return}if(typeof b.n==='number'){tix=b.n;tourShow()}else if(b.kind==='allah'){tix=0;tourShow()}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=b.kind==='allah';openDrawer(false);
+function select(b){card.classList.remove('peek');sel=b;if(!b){card.hidden=true;return}if(typeof b.n==='number'){tix=b.n;tourShow()}else if(b.kind==='allah'){tix=0;tourShow()}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=b.kind==='allah';openDrawer(false);
  const k=KIND[b.kind],named=typeof b.n==='number';$('cMeta').textContent=named?`Name ${b.n} of 99 · ${k.s}`:k.s;
  $('cAr').textContent=b.ar||'';$('cAr').hidden=!b.ar;$('cAr').style.color=b.kind==='allah'?'#fff3d6':b.col;$('cTr').textContent=showTr||!named?b.tr:b.en;$('cEn').textContent=b.en;$('cEn').hidden=!(showTr||!named);$('cAr').classList.toggle('ar-only',b.kind!=='allah');
  $('cObj').hidden=!b.obj||b.kind==='centre';$('cObj').innerHTML=b.obj?`Placed on <b>${b.obj}</b>, ${b.type}${b.n===1?'':ly(b.dly)}`:'';$('cFact').textContent=b.fact||'';$('cFact').hidden=!b.fact;
@@ -715,24 +739,158 @@ const named=B.filter(b=>typeof b.n==='number'||b.n==='E');
 function find(v){const q=norm(v);if(!q)return null;if(/^\d+$/.test(v.trim()))return by[+v];return named.find(b=>norm(b.tr)===q)||named.find(b=>norm(b.tr).startsWith(q))||named.find(b=>norm(b.en).includes(q)||norm(b.obj||'').includes(q)||norm(b.ar).includes(q))}
 $('q').addEventListener('input',e=>{const b=named.find(b=>b.tr===e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}});
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=find(e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}}});
-function hintOn(){const h=$('hint');h.textContent=matchMedia('(pointer:coarse)').matches?'Tap any name to open it. Drag to turn, pinch to zoom.':'Click any name to open it. Drag to turn, scroll to zoom.';h.classList.add('in');setTimeout(hintOff,9000)}
-function hintOff(){$('hint').classList.remove('in')}
+function hintOn(){$('dock').classList.add('in');const h=$('hint');let seen=0;try{seen=localStorage.getItem('names-seen')}catch(_){}
+ if(!seen){$('welcome').hidden=false;if(LAST0){$('wcont').hidden=false;$('wcont').textContent=`Continue from ${LAST0} · ${D[LAST0-1].en}`}$('wgo').focus();return}
+ if(LAST0){h.textContent=`Continue from ${LAST0} · ${D[LAST0-1].en} ›`;h.classList.add('tap');h.onclick=()=>{hintOff();go(LAST0)}}
+ else h.textContent=matchMedia('(pointer:coarse)').matches?'Tap any name to open it. Drag to turn, pinch to zoom.':'Click any name to open it. Drag to turn, scroll to zoom.';
+ h.classList.add('in');setTimeout(hintOff,10000)}
+function hintOff(){$('hint').classList.remove('in','tap')}
 function liftView(){const vt=(W<=600&&!card.hidden)?Math.min(card.offsetHeight*.45,H*.22):0;if(Math.abs(vt-VO)>.5){VO+=(vt-VO)*.12;camera.setViewOffset(W,H,0,VO,W,H)}else if(!vt&&VO){VO=0;camera.clearViewOffset()}}
 // ---------- tour: Allah, then the 99 one by one ----------
 function tourShow(){const b=tix?(mode==='b'?BY[tix]:by[tix]):null;
- $('tnum').textContent=(tix?`${tix} of 99`:'The name above all')+' · tap for meaning';
+ $('tnum').textContent=(tix?`${tix} of 99`:'The name above all')+' · tap for meaning';if(typeof MED!=='undefined'&&MED){$('m1').textContent=MED[tix][1];$('m2').textContent=MED[tix][2]}if(started&&tix)try{localStorage.setItem('names-last',tix)}catch(_){}
  $('ten').textContent=tix?b.en:'Allah';$('tar').textContent=tix?b.ar:'الله';$('tar').hidden=!showAr;
  $('ttr').textContent=tix?b.tr:mode==='b'?'"And in yourselves. Do you not see?" (51:21)':'The name of the Essence, who is above the sky';$('ttr').hidden=!(showTr||!tix);
  $('tob').textContent=tix?(mode==='b'?'in '+b.part:'on '+b.obj):'';$('tob').hidden=!(showObj&&tix)}
-function go(i){tix=(i+100)%100;if(mode==='b'){sel=null;card.hidden=true;openDrawer(false);if(!tix){goal={x:0,y:0,z:bZ()};follow=false;cam.tdist=bF();cam.tpitch=.05}else{const e=BY[tix];sel=e;follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');cam.tdist=e.zoom}tourShow();return}
+function go0(i){tix=(i+100)%100;if(mode==='b'){sel=null;card.hidden=true;openDrawer(false);if(!tix){goal={x:0,y:0,z:bZ()};follow=false;cam.tdist=bF();cam.tpitch=.05}else{const e=BY[tix];sel=e;follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');cam.tdist=e.zoom}tourShow();return}
  if(!tix){setView('solar');tourShow();return}
  const b=by[tix];sel=b;follow=true;goal=null;card.hidden=true;$('follow').setAttribute('aria-pressed','true');openDrawer(false);setView(null);
  cam.tdist=b.n===1?30:ZOOM[b.kind];tourShow()}
+var MED=[
+[0,'The name of the Essence, which gathers every other name.','“Take on the character of God”: let each of His names grow in you, and draw near to Him through it.'],
+[1,'A mercy that reaches every creature, the deserving and the heedless alike.','Have mercy on the heedless by guiding them, and on the needy by meeting their need.'],
+[2,'A particular, lasting mercy for those who turn to Him.','Let no one in need pass you by without your helping them as far as you can.'],
+[3,'The King who needs nothing, and on whom everything depends.','Rule your own heart and limbs, and need nothing but Him.'],
+[4,'Pure beyond anything the senses or the mind could picture.','Purify your knowledge and your will of what is passing, and turn them to Him.'],
+[5,'Free of every flaw; the source of all peace.','Keep your heart free of envy, deceit and ill will, so that people are safe in your company.'],
+[6,'The one who gives safety and keeps faith.','Let every creature be safe from your hand and your tongue.'],
+[7,'Watching over all things and keeping them in their order.','Watch over your own heart, and over those placed in your care.'],
+[8,'Mighty, rare, beyond reach, needed by all.','Be someone people need in what is good, yet hard to move from the truth.'],
+[9,'Whose will prevails, and who mends what is broken.','Mend what is broken in others, and never let your desires compel you.'],
+[10,'Supreme in greatness: all else is small before Him.','Count nothing great except Him, and never rise above other people.'],
+[11,'The Creator, who determines what will be.','Plan only what is good, in measure, and know your plans rest on His.'],
+[12,'The Maker, who brings things forth, each distinct.','Bring forth what is sound and good with care, knowing it is His making through you.'],
+[13,'The Fashioner, who gives every thing its form.','Give your inner self a beautiful form, and see His art in every face.'],
+[14,'Who covers faults again and again, in this world and the next.','Cover the faults of others, and speak only of the good you see in them.'],
+[15,'Who overpowers every enemy, and none can resist.','Overpower your own worst enemy, the ego, and its desires.'],
+[16,'Who gives freely, without asking anything in return.','Give for His sake alone, wanting nothing back: no thanks, no praise.'],
+[17,'Who provides for every creature: food for bodies, knowledge for hearts.','Be a hand through which His provision reaches others: bread, and knowledge.'],
+[18,'Who opens what was closed: hearts, doors, the way out of every difficulty.','Open locked doors for others, and help them find their way out.'],
+[19,'Whose knowledge encompasses everything, hidden and seen.','Seek the knowledge that brings you nearer to Him, and live by it.'],
+[20,'Who withholds, in His wisdom.','Speak in a way that holds hearts back from what harms them.'],
+[21,'Who extends, in His generosity.','Speak in a way that widens hearts with hope.'],
+[22,'Who lowers the arrogant.','Lower falsehood and your own pride.'],
+[23,'Who raises the humble.','Raise up the truth, and those who are wronged.'],
+[24,'Who gives honour to whom He wills.','Honour others for His sake, and seek your honour only in Him.'],
+[25,'Who brings low whom He wills.','Bring low only your own ego and what He has told you to oppose.'],
+[26,'Who hears everything, even the unspoken.','Guard your tongue, for He hears; and listen to what brings you near.'],
+[27,'Who sees everything, outward and inward.','Guard your eyes, and live as one who is seen.'],
+[28,'The Judge whose decision is final.','Judge yourself first, and let your reason rule your desire.'],
+[29,'Utterly just in all He does.','Be just with yourself and with others, and accept His decree.'],
+[30,'Subtle and gentle: reaching the finest things, kind in ways unseen.','Be gentle when you guide, and look for the fine, hidden needs of others.'],
+[31,'Aware of the inner reality of everything.','Be aware of what stirs inside you: your motives, your hidden faults.'],
+[32,'Forbearing: He sees wrongdoing and is not hasty to punish.','Do not let anger hurry you; be slow to retaliate.'],
+[33,'Magnificent beyond what the mind can grasp.','Be humble before what is greater than you, and teach what you know.'],
+[34,'Who forgives completely, again and again.','Forgive those who wrong you, as you hope to be forgiven.'],
+[35,'Who rewards a little good with much.','Be grateful to Him, and to people for the good they do you.'],
+[36,'The Most High, above every rank.','Rise in knowledge and good action, not above people.'],
+[37,'The Most Great, perfect in being.','Be complete in your knowledge and goodness, and let it benefit others.'],
+[38,'Who preserves all things in their being, and guards His servants.','Guard your heart and limbs from what destroys them, and keep your trusts.'],
+[39,'The Nourisher, who gives each creature its strength.','Nourish the hungry, and nourish hearts with knowledge.'],
+[40,'Who suffices, and who takes account of everything.','Take account of yourself before you are taken to account.'],
+[41,'Majestic: perfect in every quality.','Let your inner qualities be beautiful, so that others love and respect them.'],
+[42,'Generous: He gives before being asked and forgives without reproach.','Give without being asked, keep your promises, and forgive without blame.'],
+[43,'Watchful, never absent from anything.','Watch over your own heart, as one who is watched.'],
+[44,'Who answers everyone who calls on Him.','Answer His call first; then answer those who ask you for help.'],
+[45,'All-encompassing in knowledge and in gifts.','Widen your knowledge and your character, until nothing narrows your heart.'],
+[46,'All-wise: knowing the best of things, and putting each in its place.','Seek the knowledge of what lasts, and act with wisdom.'],
+[47,'Loving: He loves His servants and is loved by them.','Want for others what you want for yourself, and love even those who hurt you.'],
+[48,'Glorious: noble in essence, generous in giving.','Be noble in character and generous in deed.'],
+[49,'Who raises the dead, and wakes hearts.','Bring hearts back to life with knowledge and remembrance.'],
+[50,'Witness to everything.','Bear true witness, and live as one who is witnessed.'],
+[51,'The Truth: real in Himself; everything else is real through Him.','See Him behind everything, and stay with the truth.'],
+[52,'The Trustee, to whom every affair can be entrusted.','Trust your affairs to Him, and be trustworthy for others.'],
+[53,'Perfect in strength.','Be strong in obeying Him and in mastering yourself.'],
+[54,'Firm: His strength never wavers.','Be steadfast in the right, and let nothing move you from it.'],
+[55,'The Protecting Friend of those who believe.','Befriend His friends, and stand with the wronged.'],
+[56,'Praiseworthy in Himself, and praised by all things.','Let your character and deeds be worthy of praise, and praise Him in all things.'],
+[57,'Who counts everything: every leaf, every breath.','Count your own deeds and your breaths; let none be wasted.'],
+[58,'Who begins creation from nothing.','Begin what is good, and be the first to do it.'],
+[59,'Who brings creation back again.','Return to the good again and again, after every failing.'],
+[60,'Who gives life.','Give life to hearts through knowledge and kindness.'],
+[61,'Who causes death.','Let your selfish desires die before you do.'],
+[62,'The Ever-Living, whose life has no beginning and no end.','Let your heart be alive with knowledge of Him.'],
+[63,'Self-subsisting, and the one by whom all else stands.','Depend on nothing but Him, and be a support for others.'],
+[64,'Who finds whatever He wills, and lacks nothing.','Find your sufficiency in Him; then you lack nothing.'],
+[65,'Illustrious: abundant in glory and generosity.','Be generous and noble, especially when no one sees.'],
+[66,'The One, who has no partner.','Be single-hearted: one aim, one direction, toward Him.'],
+[67,'Unique, indivisible, unlike anything.','Let nothing share the place in your heart that is His alone.'],
+[68,'The Eternal Refuge, to whom all turn in need.','Be a refuge people can turn to for good, and turn yourself only to Him.'],
+[69,'Able to do anything He wills.','Master your own self, by His power.'],
+[70,'Omnipotent: His power is complete over all things.','Know that every ability you have is lent to you by Him.'],
+[71,'Who brings forward whom He wills.','Put first what brings you near to Him.'],
+[72,'Who holds back whom He wills.','Put last, and leave behind, what keeps you from Him.'],
+[73,'The First: before all things.','Let Him be the first thing in your heart, and in each day.'],
+[74,'The Last: after all things.','Let your journey end in Him, and be sure of your return.'],
+[75,'The Manifest: shown by every sign.','Let what is outward in you reflect what is true.'],
+[76,'The Hidden: beyond every sight.','Keep a hidden life with Him that no one else sees.'],
+[77,'The Governor of all things.','Govern yourself and those in your charge with care.'],
+[78,'The Most Exalted, above every comparison.','Rise above the pull of base things.'],
+[79,'The Source of all goodness and kindness.','Be good to your parents, your teachers and every creature.'],
+[80,'Who turns to the one who turns back, again and again.','Accept apologies again and again, and keep turning back to Him.'],
+[81,'Who requites wrongdoing in full justice.','Take your revenge only on your own ego.'],
+[82,'Who pardons, erasing sin until no trace is left.','Pardon those who wrong you, and erase it from your heart.'],
+[83,'Most kind, with the tenderest compassion.','Be tender with all creatures, especially the weak.'],
+[84,'Owner of all sovereignty.','Remember that everything you hold belongs to Him.'],
+[85,'Lord of majesty and generosity.','Hold both awe and generosity in your heart.'],
+[86,'The Equitable, who sets right every wrong.','Give the wronged their due, beginning with yourself.'],
+[87,'The Gatherer, who will gather all on the Day.','Gather good qualities within, and hearts together without.'],
+[88,'The Self-Sufficient, who needs nothing.','Need nothing but Him.'],
+[89,'Who enriches whom He wills.','Enrich others, and be content with what you have.'],
+[90,'Who prevents harm.','Protect others from harm, and keep yourself from what is forbidden.'],
+[91,'Harm comes only by His leave.','Fear no harm except by His leave.'],
+[92,'Benefit comes only by His leave.','Be a cause of benefit to others.'],
+[93,'The Light by which everything is seen.','Let your heart be a lamp, and light the way for others.'],
+[94,'The Guide, who guides every creature to its good.','Guide others to Him with gentleness.'],
+[95,'Who originates without any model.','Be a new beginning of good, not an imitation of evil.'],
+[96,'The Everlasting: He alone remains.','Hold to what lasts, and let go of what passes.'],
+[97,'The Inheritor: all things return to Him.','Hold everything lightly, as a trust you will hand back.'],
+[98,'Who guides to the right path in perfect wisdom.','Walk the right path, and help others find it.'],
+[99,'The Patient: He does not hasten.','Be patient: in obedience, under trial, and in what you await.']
+];
+
+let LAST0=0,playing=false,playT=0;try{LAST0=Math.min(99,Math.max(0,+(localStorage.getItem('names-last')||0)))||0}catch(_){}
+function go(i){const full=!card.hidden&&!card.classList.contains('peek');go0(i);
+ if(tix){mode==='b'?selB(BY[tix]):select(by[tix]);card.classList.toggle('peek',W<=600&&!full)}else{sel=null;card.hidden=true}
+ if(playing)playArm()}
+function playArm(){clearTimeout(playT);playT=setTimeout(()=>{if(playing)go(tix+1)},15000)}
+function setPlay(v){playing=v;$('play').setAttribute('aria-pressed',v);$('play').textContent=v?'Stop':'Play';clearTimeout(playT);if(v){if(!tix)go(1);else playArm()}}
+$('play').onclick=()=>setPlay(!playing);
+$('home').onclick=()=>{setPlay(false);go(0)};
+card.addEventListener('click',e=>{if(card.classList.contains('peek')&&!e.target.closest('#cx'))card.classList.remove('peek')});
+{let sx=0,sy=0,on=false;card.addEventListener('touchstart',e=>{on=e.touches.length===1;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ card.addEventListener('touchend',e=>{if(!on)return;on=false;const c=e.changedTouches[0],dx=c.clientX-sx,dy=c.clientY-sy;if(Math.abs(dx)>55&&Math.abs(dx)>2*Math.abs(dy)){e.preventDefault();go(tix+(dx<0?1:-1))}})}
+// the Show menu
+$('showBtn').onclick=e=>{e.stopPropagation();const o=$('showPop').hidden;$('showPop').hidden=!o;$('showBtn').setAttribute('aria-expanded',o)};
+document.addEventListener('pointerdown',e=>{if(!$('showPop').hidden&&!e.target.closest('#showPop,#showBtn')){$('showPop').hidden=true;$('showBtn').setAttribute('aria-expanded',false)}});
+// the list of all names
+function listFill(){const q=$('lq').value.trim().toLowerCase(),rows=[];
+ if(!q||'allah'.includes(q))rows.push(`<button class="li${tix?'':' cur'}" data-n="0"><i></i><span><b>Allah</b><small>The name above all</small></span><em lang="ar">الله</em></button>`);
+ for(const d of D){if(q&&!(d.en.toLowerCase().includes(q)||d.tr.toLowerCase().includes(q)||String(d.n)===q))continue;
+  rows.push(`<button class="li${d.n===tix?' cur':''}" data-n="${d.n}"><i>${d.n}</i><span><b>${d.en}</b><small>${d.tr}</small></span><em lang="ar">${d.ar}</em></button>`)}
+ $('lrows').innerHTML=rows.join('')||'<p style="color:var(--dim);padding:20px;text-align:center">No name matches.</p>'}
+function listOpen(o){$('list').hidden=!o;if(o){setPlay(false);openDrawer(false);$('lq').value='';listFill();const c=$('lrows').querySelector('.cur');if(c)c.scrollIntoView({block:'center'})}}
+$('lst').onclick=()=>listOpen(true);$('lx').onclick=()=>listOpen(false);$('lq').oninput=listFill;
+$('lrows').addEventListener('click',e=>{const r=e.target.closest('.li');if(r){listOpen(false);go(+r.dataset.n)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('list').hidden)listOpen(false);else if(!$('welcome').hidden)$('wgo').click()}});
+// welcome, first visit only
+function welcomeOff(){$('welcome').hidden=true;try{localStorage.setItem('names-seen','1')}catch(_){}}
+$('wgo').onclick=()=>{welcomeOff();hintOn()};$('wcont').onclick=()=>{welcomeOff();go(LAST0)};
 $('prev').onclick=()=>go(tix-1);$('next').onclick=()=>go(tix+1);
 $('tname').onclick=()=>mode==='b'?selB(tix?BY[tix]:BALLAH):select(tix?by[tix]:ALLAH);
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='.'||e.key===']'||e.key==='PageDown')go(tix+1);if(e.key===','||e.key==='['||e.key==='PageUp')go(tix-1)});
 function setTog(k,v){if(k==='ar')showAr=v;if(k==='tr')showTr=v;if(k==='ob')showObj=v;
- $('tg'+k[0].toUpperCase()+k[1]).setAttribute('aria-pressed',v);document.body.classList.toggle('sh-'+k,v);fillNames();tourShow();if(sel&&!card.hidden)(mode==='b'?selB:select)(sel);try{localStorage.setItem('names-'+k,v?'1':'')}catch(_){}}
+ $('tg'+k[0].toUpperCase()+k[1]).setAttribute('aria-pressed',v);document.body.classList.toggle('sh-'+k,v);fillNames();tourShow();if(sel&&!card.hidden){const pk=card.classList.contains('peek');(mode==='b'?selB:select)(sel);card.classList.toggle('peek',pk)}try{localStorage.setItem('names-'+k,v?'1':'')}catch(_){}}
 for(const k of['ar','tr','ob']){$('tg'+k[0].toUpperCase()+k[1]).onclick=()=>setTog(k,!{ar:showAr,tr:showTr,ob:showObj}[k]);try{if(localStorage.getItem('names-'+k))setTog(k,true)}catch(_){}}
 tourShow();
 $('lab').onclick=()=>{labels=!labels;$('lab').setAttribute('aria-pressed',labels)};
@@ -1114,7 +1272,7 @@ function overlayB(){HIT.length=0;ox.clearRect(0,0,W,H);ox.textAlign='center';ox.
   if(!free(e.X-w/2-2,y,w+4,h)&&!strong)continue;HIT.push([e.X-w/2-9,y-7,w+18,h+14,e]);
   for(const l of L){ox.font=l[1];ox.strokeText(l[0],e.X,y);ox.fillStyle=l[3];ox.fillText(l[0],e.X,y);y+=l[2]}}}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function selB(e){sel=e;if(!e){card.hidden=true;return}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=e.n==='A';openDrawer(false);
+function selB(e){card.classList.remove('peek');sel=e;if(!e){card.hidden=true;return}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=e.n==='A';openDrawer(false);
  tix=typeof e.n==='number'?e.n:0;tourShow();const named=e.n!=='A',S_=SYS[e.sys];
  $('cMeta').textContent=named?`Name ${e.n} of 99 · ${S_.name}`:'The name above all';
  $('cAr').textContent=e.ar;$('cAr').hidden=false;$('cAr').style.color=named?S_.c:'#fff3d6';$('cAr').classList.toggle('ar-only',named);
