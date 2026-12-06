@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 99 Names Sky</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: contemplative and exact; the universe first, words only when asked for
+   IDEA: a real-scale map of the Milky Way rendered like an observatory image, each name placed on a real object that fits its meaning
+   PICTURE: a full-screen WebGL galaxy with bloom, lit planets, volumetric nebulae and star clusters; nothing over it at load
+   COLOUR and TYPE: near-black space, true star colours, mercy gold for selection; Amiri for Arabic, Jost for Latin
+   LAYOUT: only the sky and one small Explore button; a bottom drawer holds the title, scales, search, filters and the live feed; a detail card opens on tap */
+:root{color-scheme:dark;--ink:#eee8d8;--dim:#a19eb2;--gold:#ffd27a;--card:rgba(9,10,22,.86);--line:rgba(255,255,255,.13)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#020309;color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow:hidden}
+#gl,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab}#gl.hov{cursor:pointer}#gl.drag{cursor:grabbing}
+#ov{pointer-events:none}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#6f6c82;font-size:14px;transition:opacity .8s}
+#load.gone{opacity:0;pointer-events:none}
+#pill{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 20px;border-radius:22px;border:1px solid rgba(255,255,255,.16);background:rgba(10,11,24,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:500 15px Jost,sans-serif;cursor:pointer;z-index:5;transition:opacity .35s,transform .35s;opacity:0}
+#pill.in{opacity:.9}#pill:hover{opacity:1;border-color:rgba(255,210,122,.5)}
+#pill svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+body.dopen #pill{opacity:0;pointer-events:none;transform:translate(-50%,16px)}
+#drawer{position:fixed;left:0;right:0;bottom:0;max-height:min(78vh,660px);overflow:auto;background:rgba(7,8,18,.84);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:8px clamp(16px,3vw,36px) max(20px,env(safe-area-inset-bottom));z-index:6;transform:translateY(104%);visibility:hidden;transition:transform .5s cubic-bezier(.2,.8,.2,1),visibility 0s linear .5s}
+body.dopen #drawer{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.inner{max-width:1120px;margin:0 auto}
+#shut{display:block;margin:0 auto 6px;width:64px;height:28px;border:0;background:none;cursor:pointer;color:var(--dim);border-radius:14px}
+#shut svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 22px;align-items:center}
+.allah{all:unset;cursor:pointer;font:700 56px/1 Amiri,serif;color:#fff3d6;text-shadow:0 0 26px rgba(255,207,122,.65);padding:6px 8px;border-radius:12px}
+.allah:focus-visible{outline:2px solid var(--gold)}
+body:not(.sh-ar) .allah{font:500 30px/1.2 Jost,sans-serif}
+h1{font:500 clamp(22px,2.6vw,30px)/1.1 Jost,sans-serif;margin:0 0 4px;text-wrap:balance}
+h1 b{font:700 1.05em/1 Amiri,serif;margin-inline-start:10px}
+.top p{margin:0;color:var(--dim);font-size:15px;max-width:70ch}
+body:not(.sh-ar) .ar-only{display:none!important}body.sh-ar .en-word{display:none}
+#tour{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translate(-50%,-10px);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0;pointer-events:none;transition:opacity 1.2s,transform 1.2s;width:min(460px,calc(100% - 16px))}
+#tour.in{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.tbar{display:flex;align-items:center;gap:4px;width:100%;padding:4px;border-radius:30px;border:1px solid rgba(255,255,255,.14);background:rgba(10,11,24,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.arw{all:unset;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.arw:hover{background:rgba(255,255,255,.08)}.arw:focus-visible{outline:2px solid var(--gold)}
+.arw svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+#tname{all:unset;flex:1;text-align:center;cursor:pointer;padding:4px 6px;border-radius:16px;line-height:1.2}
+#tname:focus-visible{outline:2px solid var(--gold)}
+.tnum{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.ten{display:block;font:500 18px/1.25 Jost,sans-serif;color:#fff3d6;text-wrap:balance}
+.tar{display:block;margin-top:6px;font:700 26px/1.5 Amiri,serif;color:#fff3d6;direction:rtl}
+.ttr{display:block;font-size:14px;color:var(--ink)}
+.tob{display:block;font-size:13px;color:var(--dim)}
+.tar[hidden],.ttr[hidden],.tob[hidden]{display:none}
+.tog{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tog button{all:unset;height:30px;padding:0 12px;border-radius:15px;border:1px solid rgba(255,255,255,.14);background:rgba(10,11,24,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font:13px Jost,sans-serif;color:var(--dim);cursor:pointer}
+.tog button[aria-pressed=true]{color:var(--ink);border-color:rgba(255,210,122,.6);background:rgba(255,210,122,.14)}
+.tog button:focus-visible{outline:2px solid var(--gold)}
+.mode{display:inline-flex;border-radius:15px;overflow:hidden;border:1px solid rgba(255,255,255,.14)}.mode button{border:0!important;border-radius:0!important}.mode button+button{border-inline-start:1px solid rgba(255,255,255,.14)!important}
+body.bmode .uonly{display:none!important}body:not(.bmode) .bonly{display:none!important}
+.note .tag{display:block;font-size:12px;color:var(--gold);margin-bottom:3px}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;overflow:hidden;flex:none}
+.seg button{all:unset;height:44px;padding:0 15px;font:15px Jost,sans-serif;cursor:pointer;color:var(--ink)}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:rgba(255,210,122,.18)}
+.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.btn,.chip,#q{height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);font:15px Jost,sans-serif;padding:0 15px;cursor:pointer;white-space:nowrap}
+.btn[aria-pressed=true]{background:rgba(255,210,122,.16);border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#q{width:220px;cursor:text;font-size:16px;padding:0 18px}#q::placeholder{color:#7d7a90}
+.spd{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);margin-inline-start:6px}.spd input{width:100px;accent-color:var(--gold)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 9px var(--c)}
+.chip em{font-style:normal;color:var(--dim);font-size:13px}
+.chip[aria-pressed=true]{background:rgba(255,255,255,.14);border-color:var(--c)}
+h2.sub{font:500 13px/1 Jost;color:var(--dim);margin:18px 0 6px}
+#feed{margin:0;padding:0;list-style:none;font-size:15px;color:var(--dim)}
+#feed li{padding:4px 0;border-top:1px solid var(--line)}#feed li:first-child{color:var(--ink)}
+.fine{font-size:13px;color:#7d7a90;margin:14px 0 0;max-width:90ch}
+#card{position:fixed;right:16px;top:16px;width:370px;max-height:calc(100% - 100px);overflow:auto;background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:20px 22px;z-index:7}
+#card[hidden]{display:none}
+.meta{font-size:13px;color:var(--dim)}
+.ar{font:700 50px/1.35 Amiri,serif;margin:6px 0 0;direction:rtl;text-align:start}
+#card h3{font:500 24px/1.1 Jost,sans-serif;margin:4px 0 2px}
+.en{margin:0 0 12px;font-size:17px}
+.obj{margin:0 0 4px;font-size:15px}.obj b{font-weight:500;color:#fff}
+.fact{margin:0 0 12px;font-size:15px}
+.why{color:var(--dim);font-size:15px;margin:0 0 10px}
+.note{font-size:15px;margin:0 0 12px;padding-inline-start:12px;border-inline-start:2px solid var(--gold)}
+#card h4{font:500 13px/1 Jost;color:var(--dim);margin:14px 0 6px}
+#rel{margin:0;padding:0;list-style:none;font-size:15px}#rel li{padding:5px 0;border-top:1px solid var(--line)}
+.lk{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px}
+.lk:hover,.lk:focus-visible{text-decoration-color:var(--gold);outline:none}
+.row{display:flex;gap:8px;margin-top:14px}
+@media(max-width:1180px) and (min-width:601px){#card{top:150px;max-height:calc(100% - 230px)}}
+@media(max-width:760px){.top{grid-template-columns:auto minmax(0,1fr)}.top .seg{grid-column:1/-1;justify-self:start}}
+@media(max-width:600px){
+ .allah{font-size:44px}.top p{font-size:14px}#q{flex:1 1 100%;width:auto}.spd{display:none}.seg button{padding:0 12px}
+ #card{left:8px;right:8px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:52vh;padding:16px 18px}.ar{font-size:40px}
+}
+</style></head><body>
+<canvas id="gl" aria-label="A three-dimensional map of the Milky Way with the 99 names of Allah placed on real stars, planets, moons, nebulae and clusters"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+<div id="load">Loading the galaxy…</div>
+<button id="pill" aria-expanded="false" aria-controls="drawer">Explore<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+<nav id="tour" aria-label="Go through the names one by one">
+ <div class="tbar"><button class="arw" id="prev" aria-label="Previous name"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button id="tname" aria-live="polite" aria-label="About this name"><span class="tnum" id="tnum"></span><span class="tar" id="tar" hidden></span><span class="ten" id="ten"></span><span class="ttr" id="ttr" hidden></span><span class="tob" id="tob" hidden></span></button>
+  <button class="arw" id="next" aria-label="Next name"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+ <div class="tog" role="group" aria-label="Show"><span class="mode" role="group" aria-label="What to explore"><button id="mU" aria-pressed="true">Universe</button><button id="mB" aria-pressed="false">Body</button></span><button id="tgAr" aria-pressed="false">Arabic</button><button id="tgTr" aria-pressed="false">Transliteration</button><button id="tgOb" aria-pressed="false">Objects</button></div>
+</nav>
+<section id="drawer" aria-label="Explore the names">
+ <div class="inner">
+  <button id="shut" aria-label="Hide"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="top">
+   <button class="allah" id="allah" aria-label="Allah: about the name above the sky"><span class="ar-only">الله</span><span class="en-word">Allah</span></button>
+   <div><h1>The Ninety-Nine Names<b class="ar-only">الأسماء الحسنى</b></h1>
+    <p class="bonly">A human body drawn in light: brain and nerves, heart and vessels, lungs, organs, bones and muscle. Each name is placed in the part whose work shows something of its meaning. "And in yourselves. Do you not see?" (51:21). Drag to turn, scroll or pinch to zoom, tap any gold point.</p>
+    <p class="uonly">Our real galaxy, from its spiral arms down to our planets. Each name sits on a real object whose nature fits its meaning: mercy on the Sun, knowledge on nebulae, majesty on giant stars, paired names on double stars. Drag to turn, scroll or pinch to zoom, right-drag or two fingers to pan, tap any light.</p></div>
+   <div class="seg uonly" role="group" aria-label="Scale"><button data-v="solar" aria-pressed="true">Solar System</button><button data-v="near">Neighbourhood</button><button data-v="galaxy">Galaxy</button></div>
+  </div>
+  <div class="tools">
+   <input id="q" list="names" placeholder="Find a name or a star" autocomplete="off" aria-label="Find a name"><datalist id="names"></datalist>
+   <button class="btn" id="lab" aria-pressed="true">Names on the sky</button>
+   <button class="btn" id="turn" aria-pressed="true">Turn</button>
+   <button class="btn" id="pause" aria-pressed="false">Pause</button>
+   <label class="spd">Speed <input type="range" id="spd" min="0" max="4" step="0.1" value="1"></label>
+  </div>
+  <div class="chips uonly" id="chips" aria-label="Highlight one kind"></div>
+  <div class="chips bonly" id="bchips" aria-label="Highlight one system"></div>
+  <h2 class="sub uonly">Happening now</h2><ol id="feed" class="uonly" aria-live="polite"></ol>
+  <p class="fine bonly">The names belong to Allah, of whom it is said "There is nothing like unto Him" (42:11). This is not a picture of Him; it is a reflection on His signs in us. No classical text maps all ninety-nine names onto the body. Where a verse, a hadith or the Arabic root makes a link, the card cites it; where none does, the card says it is a reflection. The anatomy is simplified.</p>
+  <p class="fine uonly">A contemplation, not a cosmology: the names belong to the One, who is above creation and not part of it, which is why الله is written here above the sky rather than placed in it. Directions are true; distances inside 10,000 light years are compressed so near stars don't crowd the Sun. Numbered as in the list narrated by al-Tirmidhi.</p>
+ </div>
+</section>
+<aside id="card" hidden>
+ <div class="meta" id="cMeta"></div>
+ <div class="ar ar-only" id="cAr"></div>
+ <h3 id="cTr"></h3><p class="en" id="cEn"></p>
+ <p class="obj" id="cObj"></p><p class="fact" id="cFact"></p>
+ <p class="note" id="cNote" hidden></p><p class="why" id="cWhy"></p>
+ <h4 id="relH">Interacting now</h4><ul id="rel"></ul>
+ <div class="row"><button class="btn" id="follow" aria-pressed="true">Follow</button><button class="btn" id="close">Close</button></div>
+</aside>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+{
+const RAW=`الرَّحْمَٰن|Ar-Rahman|The Most Compassionate
+الرَّحِيم|Ar-Rahim|The Most Merciful
+المَلِك|Al-Malik|The King
+القُدُّوس|Al-Quddus|The Most Holy
+السَّلَام|As-Salam|The Source of Peace
+المُؤْمِن|Al-Mu'min|The Granter of Security
+المُهَيْمِن|Al-Muhaymin|The Guardian
+العَزِيز|Al-Aziz|The Almighty
+الجَبَّار|Al-Jabbar|The Compeller
+المُتَكَبِّر|Al-Mutakabbir|The Supreme in Greatness
+الخَالِق|Al-Khaliq|The Creator
+البَارِئ|Al-Bari'|The Maker
+المُصَوِّر|Al-Musawwir|The Fashioner of Forms
+الغَفَّار|Al-Ghaffar|The Ever-Forgiving
+القَهَّار|Al-Qahhar|The Subduer
+الوَهَّاب|Al-Wahhab|The Bestower
+الرَّزَّاق|Ar-Razzaq|The Provider
+الفَتَّاح|Al-Fattah|The Opener
+العَلِيم|Al-Alim|The All-Knowing
+القَابِض|Al-Qabid|The Withholder
+البَاسِط|Al-Basit|The Extender
+الخَافِض|Al-Khafid|The Abaser
+الرَّافِع|Ar-Rafi'|The Exalter
+المُعِزّ|Al-Mu'izz|The Giver of Honour
+المُذِلّ|Al-Mudhill|The Giver of Dishonour
+السَّمِيع|As-Sami'|The All-Hearing
+البَصِير|Al-Basir|The All-Seeing
+الحَكَم|Al-Hakam|The Judge
+العَدْل|Al-Adl|The Utterly Just
+اللَّطِيف|Al-Latif|The Subtle, the Gentle
+الخَبِير|Al-Khabir|The All-Aware
+الحَلِيم|Al-Halim|The Forbearing
+العَظِيم|Al-Azim|The Magnificent
+الغَفُور|Al-Ghafur|The All-Forgiving
+الشَّكُور|Ash-Shakur|The Appreciative
+العَلِيّ|Al-Aliyy|The Most High
+الكَبِير|Al-Kabir|The Most Great
+الحَفِيظ|Al-Hafiz|The Preserver
+المُقِيت|Al-Muqit|The Nourisher
+الحَسِيب|Al-Hasib|The Reckoner
+الجَلِيل|Al-Jalil|The Majestic
+الكَرِيم|Al-Karim|The Most Generous
+الرَّقِيب|Ar-Raqib|The Watchful
+المُجِيب|Al-Mujib|The Responsive
+الوَاسِع|Al-Wasi'|The All-Encompassing
+الحَكِيم|Al-Hakim|The All-Wise
+الوَدُود|Al-Wadud|The Most Loving
+المَجِيد|Al-Majid|The Most Glorious
+البَاعِث|Al-Ba'ith|The Resurrector
+الشَّهِيد|Ash-Shahid|The Witness
+الحَقّ|Al-Haqq|The Truth
+الوَكِيل|Al-Wakil|The Trustee
+القَوِيّ|Al-Qawiyy|The All-Strong
+المَتِين|Al-Matin|The Firm
+الوَلِيّ|Al-Waliyy|The Protecting Friend
+الحَمِيد|Al-Hamid|The Praiseworthy
+المُحْصِي|Al-Muhsi|The Enumerator
+المُبْدِئ|Al-Mubdi'|The Initiator
+المُعِيد|Al-Mu'id|The Restorer
+المُحْيِي|Al-Muhyi|The Giver of Life
+المُمِيت|Al-Mumit|The Bringer of Death
+الحَيّ|Al-Hayy|The Ever-Living
+القَيُّوم|Al-Qayyum|The Self-Subsisting Sustainer
+الوَاجِد|Al-Wajid|The Finder
+المَاجِد|Al-Maajid|The Illustrious
+الوَاحِد|Al-Wahid|The One
+الأَحَد|Al-Ahad|The Unique
+الصَّمَد|As-Samad|The Eternal Refuge
+القَادِر|Al-Qadir|The Able
+المُقْتَدِر|Al-Muqtadir|The Omnipotent
+المُقَدِّم|Al-Muqaddim|The Bringer Forward
+المُؤَخِّر|Al-Mu'akhkhir|The Delayer
+الأَوَّل|Al-Awwal|The First
+الآخِر|Al-Akhir|The Last
+الظَّاهِر|Az-Zahir|The Manifest
+البَاطِن|Al-Batin|The Hidden
+الوَالِي|Al-Wali|The Governor
+المُتَعَالِي|Al-Muta'ali|The Most Exalted
+البَرّ|Al-Barr|The Source of Goodness
+التَّوَّاب|At-Tawwab|The Accepter of Repentance
+المُنْتَقِم|Al-Muntaqim|The Avenger
+العَفُوّ|Al-Afuww|The Pardoner
+الرَّؤُوف|Ar-Ra'uf|The Most Kind
+مَالِكُ المُلْك|Malik al-Mulk|Owner of All Sovereignty
+ذُو الجَلَالِ وَالإِكْرَام|Dhul-Jalali wal-Ikram|Lord of Majesty and Generosity
+المُقْسِط|Al-Muqsit|The Equitable
+الجَامِع|Al-Jami'|The Gatherer
+الغَنِيّ|Al-Ghaniyy|The Self-Sufficient
+المُغْنِي|Al-Mughni|The Enricher
+المَانِع|Al-Mani'|The Preventer
+الضَّار|Ad-Darr|The Bringer of Harm
+النَّافِع|An-Nafi'|The Bringer of Benefit
+النُّور|An-Nur|The Light
+الهَادِي|Al-Hadi|The Guide
+البَدِيع|Al-Badi'|The Incomparable Originator
+البَاقِي|Al-Baqi|The Everlasting
+الوَارِث|Al-Warith|The Inheritor
+الرَّشِيد|Ar-Rashid|The Guide to the Right Path
+الصَّبُور|As-Sabur|The Patient`;
+
+const D=RAW.trim().split('\n').map((l,i)=>{const[ar,tr,en]=l.split('|');return{n:i+1,ar,tr,en}});
+const KIND={
+ core:{s:'S-star',name:'S-stars',c:'#fff3d8',why:'The S-stars circle the centre of the galaxy faster than any other stars known, on orbits tilted every way; tracking them is how astronomers weighed what lies there (Nobel Prize in Physics, 2020). Names of the Essence (oneness, holiness, ever-living life) are placed here, at the heart of the galaxy.'},
+ sun:{s:'Sun',name:'Suns',c:'#ffd27a',why:'Names of giving (mercy, light, provision, love, guidance) are placed on real stars. Where a star has planets, the planets carry names that share its theme, and are lit on the side that faces it.'},
+ binary:{s:'Double star',name:'Pairs',c:'#ffb08a',why:'Names that are traditionally said together, each completing the other, are placed on two real stars that orbit one another and are never apart.'},
+ giant:{s:'Giant star',name:'Giants',c:'#a9c8ff',why:'Names of majesty, power and holding back are placed on the greatest stars in the galaxy. Here their gravity bends the path of any visitor that passes near.'},
+ nebula:{s:'Nebula',name:'Nebulae',c:'#6fe0d0',why:'Names of knowing, hearing, seeing and witnessing are placed on great clouds of gas. Every star within their reach is traced to them by a thread.'},
+ planet:{s:'Planet',name:'Planets',c:'#c7a6ff',why:'Names of sovereignty, justice, guarding and making are placed on real planets, around the star whose theme they share.'},
+ moon:{s:'Moon',name:'Moons',c:'#d9dde8',why:'Gentle names (forgiveness, patience, kindness, peace) are placed on real moons, staying close beside a planet.'},
+ comet:{s:'Interstellar visitor',name:'Visitors',c:'#9ff0ff',why:'Names of opening, raising and gathering are placed on the only objects ever seen arriving from another star. Their real paths crossed the solar system once; here they keep crossing the neighbourhood, bent by the giants they pass.'},
+ halo:{s:'Globular cluster',name:'Clusters',c:'#ffe6bd',why:'Globular clusters hold hundreds of thousands of very old stars and orbit high above and below the disc. Names of what remains (the Everlasting, the Inheritor, the Self-Sufficient) are placed here, among the oldest things in the galaxy.'},
+ earth:{s:'Our planet',c:'#4f9ee8',why:'Earth is not one of the names. It is shown so you can see how they all reach one world: lit by the Sun of Ar-Rahman, with al-Latif as its Moon.'},
+ centre:{s:'Galactic centre',c:'#ffcf7a',why:'The real centre of the Milky Way: Sagittarius A*, a black hole of about four million Suns, 26,000 light years from us. It is not one of the names; the six S-stars circle it.'},
+ allah:{s:'The name of the Essence',c:'#fff3d6',why:'Written above the sky rather than placed inside it: every name below describes Him, and everything below is His creation, but nothing in it is like Him.'}
+};
+const Q1='"He is Allah… the King, the Most Holy, the Source of Peace, the Granter of Security, the Guardian, the Almighty, the Compeller, the Supreme" (Qur\'an 59:23).',
+ Q2='"Say: He is Allah, the One. Allah, the Eternal Refuge" (Qur\'an 112:1–2).',Q3='"Allah: there is no god but He, the Ever-Living, the Sustainer" (Qur\'an 2:255).',
+ Q4='"He is the First and the Last, the Manifest and the Hidden" (Qur\'an 57:3).',Q5='"There is nothing like Him, and He is the All-Hearing, the All-Seeing" (Qur\'an 42:11).',
+ Q6='"Say: O Allah, Owner of Sovereignty… You honour whom You will and You abase whom You will" (Qur\'an 3:26).',Q7='"He is Allah, the Creator, the Maker, the Fashioner… and He is the Almighty, the Wise" (Qur\'an 59:24).',
+ Q8='"He will provide for him from where he does not expect, and whoever relies upon Allah, He is sufficient for him" (Qur\'an 65:3).';
+const NOTE={A:'"To Allah belong the most beautiful names, so call upon Him by them" (Qur\'an 7:180). '+Q5,
+ 1:'Ar-Rahman is classically explained as mercy that reaches all creation in this world, like sunlight falling on every planet alike; Ar-Rahim as mercy kept especially for the believers.',
+ 2:'"He is ever Merciful to the believers" (Qur\'an 33:43). Its one known world lies in the zone where water could be liquid: mercy placed with care.',
+ 93:'"And it is He who is the Lord of Sirius" (Qur\'an 53:49). The Light is placed on the brightest star of the night.',
+ 11:Q7+' Its four young planets carry the Maker, the Fashioner, the Originator and the Wise.',12:Q7,13:Q7,95:Q7,46:Q7,
+ 17:Q8,52:Q8+' The Trustee orbits the Provider.',16:'The Bestower holds the Finder, who lacks nothing, and the Enricher, who frees others from need.',
+ 42:'The Generous is placed on the star that gave us the first planet ever found around a star like ours.',
+ 47:'"He is the Forgiving, the Loving, Owner of the Throne, the Glorious" (Qur\'an 85:14–15). The Loving holds the Glorious.',48:'"He is the Forgiving, the Loving, Owner of the Throne, the Glorious" (Qur\'an 85:14–15).',
+ 79:'"Indeed, He is the Source of Goodness, the Merciful" (Qur\'an 52:28). Justice and reckoning orbit TRAPPIST-1 because its planets keep exact count of one another: their orbits lock together in whole-number rhythms.',
+ 94:'"And by the stars they are guided" (Qur\'an 16:16). The Guide is placed on the North Star.',
+ 3:Q1+' The King is placed on the planet whose moons are named after a king and a queen.',5:Q1+' Peace orbits the King, as the two stand side by side in the verse.',
+ 6:Q1+' The Granter of Security and the Guardian are neighbours in the verse, and neighbours here: Venus and Mars, on either side of Earth.',7:Q1+' The Granter of Security and the Guardian are neighbours in the verse, and neighbours here: Venus and Mars, on either side of Earth.',
+ 4:Q1,8:Q1,10:Q1,9:Q1+' The Compeller is placed on Betelgeuse, in the constellation Arab astronomers called al-Jabbār.',
+ 84:Q6+' The Owner of Sovereignty is placed on the planet with the largest family of moons.',24:Q6,25:Q6,
+ 38:'The Preserver is placed on the planet long thought to guard the inner worlds.',98:'The Guide to the Right Path is placed on the planet that was found by reasoning before anyone saw it.',
+ 80:'Repentance, tawba, means turning back. Triton is the moon that travels backwards.',14:'The root of al-Ghaffār, gh-f-r, means to cover. Titan is the moon covered by haze.',
+ 82:'The root of al-ʿAfuww, ʿ-f-w, means to efface. Enceladus keeps erasing the marks on its own surface.',99:'Patience is placed on the moon that has borne four billion years of impacts. It is the last of the ninety-nine.',
+ 30:'"Allah is Subtle with His servants" (Qur\'an 42:19). The Subtle is placed on the Moon: close, quiet, and always at work on Earth\'s tides and tilt.',
+ 83:'"Indeed Allah is Kind and Merciful to the people" (Qur\'an 2:143).',44:'"I respond to the call of the caller when he calls Me" (Qur\'an 2:186).',
+ 19:'The All-Knowing is placed on the nearest great nursery of stars, the one studied more than any other.',50:'The Witness is placed on the remains of an explosion that people on Earth saw and wrote down.',
+ 27:Q5+' The All-Seeing is placed on the nebula shaped like an eye.',26:Q5,43:'The Watchful sits right beside Beta Lyrae in the sky, watching the pair whose light is withheld and extended.',
+ 45:'"Allah is All-Encompassing, All-Knowing" (Qur\'an 2:115). The widest nebula here; al-Qahhār (Eta Carinae) shines inside it, power held within something wider.',
+ 15:'The Subduer shines inside al-Wāsiʿ (the Carina Nebula), the All-Encompassing.',
+ 20:'"Allah withholds and extends" (Qur\'an 2:245). Placed on a pair whose light is withheld and extended every 12.9 days.',21:'"Allah withholds and extends" (Qur\'an 2:245). Placed on a pair whose light is withheld and extended every 12.9 days.',
+ 75:Q4,76:Q4+' The Hidden is placed on Alcor, the star Arab observers called the overlooked one.',73:Q4+' The pair is placed on the nearest stars to the Sun.',74:Q4+' The pair is placed on the nearest stars to the Sun.',
+ 60:'"He gives life and causes death" (Qur\'an 57:2). Placed on a living star and the remnant of a dead one.',61:'"He gives life and causes death" (Qur\'an 57:2). Placed on a living star and the remnant of a dead one.',
+ 62:Q3,63:Q3,66:Q2,67:Q2,68:Q2,85:'"And there will remain the Face of your Lord, Owner of Majesty and Honour" (Qur\'an 55:27).',
+ 96:'"Everyone upon the earth will perish, and there will remain the Face of your Lord" (Qur\'an 55:26–27). The Everlasting is placed on one of the oldest things in the galaxy.',
+ 97:'"It is We who give life and cause death, and We are the Inheritor" (Qur\'an 15:23). The Inheritor is placed on what is probably the remains of a galaxy the Milky Way took in.',
+ 88:'"O people, you are the ones in need of Allah, while Allah is the Free of need, the Praiseworthy" (Qur\'an 35:15).',
+ 18:'"He is the Opener, the All-Knowing" (Qur\'an 34:26). The Opener is placed on the first visitor ever seen from another star.',
+ 87:'"Our Lord, You will gather the people for a Day about which there is no doubt" (Qur\'an 3:9).',49:'"Allah will resurrect those in the graves" (Qur\'an 22:7).',
+ 90:'The Preventer is placed on Mira, which holds back its light for months and then releases it.',53:'The All-Strong is placed on one of the most powerful stars known.'};
+// ---------- the real sky ----------
+const TAU=Math.PI*2,rad=Math.PI/180,rnd=(a,b)=>a+Math.random()*(b-a),gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)};
+const dist3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+// 1 unit = 50 light years. Galactic centre at origin, Sun 26,000 ly away, z = galactic north. Galactic longitude l=0 points from Sun to centre.
+const SUNP={x:0,y:-520,z:0};
+const dirLB=(l,b)=>[-Math.cos(b*rad)*Math.sin(l*rad),Math.cos(b*rad)*Math.cos(l*rad),Math.sin(b*rad)];
+const fD=d=>d>10000?d/50:16+104*Math.log10(1+d/3)/Math.log10(1+10000/3);
+const at=(l,b,d)=>{const v=dirLB(l,b),s=fD(d);return{x:SUNP.x+v[0]*s,y:SUNP.y+v[1]*s,z:SUNP.z+v[2]*s}};
+const ECL=nrm(dirLB(96.4,29.8)); // north pole of the solar system's plane, tilted about 60° to the galaxy
+function basis(n){const a=Math.abs(n[2])<.9?[0,0,1]:[1,0,0],u=nrm(cross(a,n));return[u,cross(n,u)]}
+const [EU,EV]=basis(ECL);
+function tiltIn(Ub,Vb,Nb,inc,node){const c=Math.cos(node),s=Math.sin(node),ci=Math.cos(inc),si=Math.sin(inc);
+ return[[0,1,2].map(k=>c*Ub[k]+s*Vb[k]),[0,1,2].map(k=>-s*ci*Ub[k]+c*ci*Vb[k]+si*Nb[k])]}
+const tilt=(inc,node)=>tiltIn([1,0,0],[0,1,0],[0,0,1],inc,node);
+
+const B=[],U=[],by={};
+function mk(n,kind,o){const d=typeof n==='number'?D[n-1]:{};const b=Object.assign({n,kind,x:0,y:0,z:0,kids:[],a:rnd(0,TAU),col:KIND[kind].c,r:.5},d,o);B.push(b);by[n]=b;return b}
+function pos(b){const c=Math.cos(b.a),s=Math.sin(b.a);b.x=b.p.x+b.R*(c*b.U[0]+s*b.V[0]);b.y=b.p.y+b.R*(c*b.U[1]+s*b.V[1]);b.z=b.p.z+b.R*(c*b.U[2]+s*b.V[2])}
+function orb(b,p,R,P,[Uv,Vv]){b.p=p;b.R=R;b.w=TAU/P;b.U=Uv;b.V=Vv;p.kids.push(b);U.push(b);pos(b);return b}
+
+const GC=mk('GC','centre',{tr:'Sagittarius A*',en:'The centre of the Milky Way',obj:'Sagittarius A*',r:.8});
+const ALLAH={n:'A',kind:'allah',ar:'الله',tr:'Allah',en:'The name of the Essence, to whom all the beautiful names belong',kids:[],x:0,y:0,z:0};by.A=ALLAH;
+[[4,'S2',10,8,.8,0,'Circles the centre every 16 years, reaching almost 3% of the speed of light at its closest approach.'],[66,'S1',14,11,2,1,'One of the bright S-stars near the centre.'],
+ [67,'S4711',6,5,1.2,2,'Completes an orbit in just 7.6 years, one of the shortest known.'],[68,'S62',8,6,.4,3,'Reported to swing extremely close to the centre.'],
+ [62,'S29',12,9,2.6,4,'Its close pass in 2021 helped measure the mass at the centre.'],[63,'S55',9,7,1.6,5,'Circles the centre in about 12 years.']]
+ .forEach(([n,obj,R,P,i,o,fact])=>orb(mk(n,'core',{obj,type:'star orbiting the galactic centre',dly:26000,fact,r:.5,col:'#dfe8ff'}),GC,R,P,tilt(i,o)));
+const SUNS=[[1,'The Sun','our star, a yellow dwarf',0,0,0,'#fff1c8',.45,'Its light reaches every planet alike, near or far.'],
+ [2,'Kepler-452','Sun-like star',79,10,1800,'#fff0d0',.45,'A Sun-like star whose planet, Kepler-452b, orbits where liquid water could exist (found 2015).'],
+ [93,'Sirius','white star',227.2,-8.9,8.6,'#cfdcff',.6,'The brightest star in the night sky. A small white dwarf, Sirius B, circles it.'],
+ [11,'HR 8799','young white star',92,-35,133,'#dbe4ff',.5,'Only 30 to 40 million years old. Its four giant planets were among the first ever photographed directly (2008 to 2010), and still glow with the heat of their formation.'],
+ [17,'Tau Ceti','Sun-like star',173.1,-73.4,11.9,'#ffecc8',.42,'One of the nearest Sun-like stars, long searched for worlds that could support life; four candidate planets were reported in 2017.'],
+ [16,'55 Cancri','yellow-orange star',197,38,41,'#ffe2b0',.42,'Has five known planets; the innermost circles it in under 18 hours.'],
+ [42,'51 Pegasi','Sun-like star',90,-35,50.6,'#fff0d0',.42,'The first Sun-like star found to have a planet (1995), a discovery honoured with the 2019 Nobel Prize in Physics.'],
+ [47,'Upsilon Andromedae','yellow-white star',132,-21,44,'#fff6e6',.45,'The first Sun-like star found with more than one planet (1999).'],
+ [79,'TRAPPIST-1','small red dwarf',69.7,-56.6,40.7,'#ff9a6a',.3,'Seven Earth-sized planets circle it in an exact chain of orbital rhythms, several where water could be liquid. Six are shown here.'],
+ [94,'Polaris','yellow-white supergiant',123.3,26.5,433,'#fff6e0',.8,'The North Star: it barely moves in the sky, so travellers have steered by it for centuries.']];
+const SYSN={1:'Mercy to all',2:'Special mercy',93:'Light',11:'Making',17:'Provision',16:'Gifts',42:'Generosity',47:'Love',79:'Justice and reckoning',94:'Guidance'};
+SUNS.forEach(([n,obj,type,l,b,d,col,r,fact])=>mk(n,'sun',Object.assign(n===1?{...SUNP}:at(l,b,d),{obj,type,dly:d,col,r,fact,sys:SYSN[n],reach:n===1?12:3})));
+const losPlane=s=>{const los=nrm([SUNP.x-s.x,SUNP.y-s.y,SUNP.z-s.z]);const n=nrm(cross(los,[0,0,1]));return[los,cross(n,los)]},facePlane=s=>basis(nrm([SUNP.x-s.x,SUNP.y-s.y,SUNP.z-s.z]));
+const PLANE={1:[EU,EV],2:losPlane(by[2]),79:losPlane(by[79]),16:losPlane(by[16]),11:facePlane(by[11]),17:tilt(.5,1),42:tilt(1.1,2),47:tilt(.3,4)};
+const AU=a=>1+2.6*a**.42;
+[[39,'Mercury',.39,.05,'#b5a99a','Closest to the Sun; it receives almost seven times the sunlight Earth does.'],
+ [6,'Venus',.72,.08,'#e8cf9a','Wrapped in the thickest atmosphere of any rocky planet, and the brightest planet in our sky.'],
+ ['E','Earth',1,.085,'#4f9ee8','Our home, the only world known to hold life.'],
+ [7,'Mars',1.52,.06,'#d9734a','The most explored planet after Earth: orbiters and rovers have studied it since 1965.'],
+ [38,'Jupiter',5.2,.22,'#d9b48a','The largest planet. Its gravity redirects many comets, and astronomers long credited it with shielding the inner planets (the full picture is mixed).'],
+ [84,'Saturn',9.54,.19,'#e6cf94','Ringed, and with more known moons than any other planet: over 270 by 2025.'],
+ [3,'Uranus',19.2,.13,'#9fdbe0','Tipped on its side. Its largest moons, Titania and Oberon, are named after the queen and king of the fairies in Shakespeare.'],
+ [98,'Neptune',30.1,.13,'#5b7fe0','Found in 1846 by calculation before anyone saw it: its pull on Uranus pointed astronomers to the right place.']]
+ .forEach(([n,obj,a,r,col,fact])=>orb(mk(n,n==='E'?'earth':'planet',Object.assign(n==='E'?{ar:'الأرض',tr:'Earth',en:'Creation, our home'}:{},{obj,type:'planet of the Sun',r,col,fact,lt:16,solar:1})),by[1],AU(a),20*a**.6,PLANE[1]));
+const HR='A young giant planet several times the mass of Jupiter, photographed directly.';
+[[55,2,'Kepler-452b',.9,30,.09,'#7fc4a0','About 60% wider than Earth, in its star\'s habitable zone.'],
+ [12,11,'HR 8799 e',.5,30,.12,'#e08a6a',HR],[13,11,'HR 8799 d',.75,45,.12,'#d9a066',HR],[95,11,'HR 8799 c',1,70,.12,'#c98b8b',HR],[46,11,'HR 8799 b',1.4,120,.12,'#e0b080',HR],
+ [52,17,'Tau Ceti e',.45,12,.07,'#c9b48a','A candidate planet reported in 2017, not yet confirmed.'],[77,17,'Tau Ceti f',.7,25,.07,'#9fb6c9','A candidate planet reported in 2017, not yet confirmed.'],
+ [89,16,'55 Cancri e',.2,1.5,.07,'#ff9a6a','A scorching super-Earth that circles its star in under 18 hours; once proposed to be rich in carbon.'],[64,16,'55 Cancri b',.45,8,.11,'#d6c38a','A Jupiter-sized planet with a 14.7-day orbit.'],
+ [65,42,'51 Pegasi b (Dimidium)',.25,4.2,.11,'#e0a070','The first planet found around a Sun-like star (1995). It circles its star every 4.2 days.'],
+ [48,47,'Upsilon Andromedae b',.25,4.6,.11,'#e0b080','A hot giant planet that circles its star every 4.6 days.'],[56,47,'Upsilon Andromedae c',.6,24,.11,'#b59ad6','A giant planet with a 241-day orbit.'],
+ [51,79,'TRAPPIST-1 b',.16,1.51*1.2,.05,'#d99a80','Innermost of the chain: for every 8 orbits it makes, the next planet makes 5.'],
+ [28,79,'TRAPPIST-1 c',.22,2.42*1.2,.05,'#c9a68a','For every 5 orbits it makes, the next planet makes 3.'],
+ [29,79,'TRAPPIST-1 d',.31,4.05*1.2,.045,'#a9b6c9','For every 3 orbits it makes, the next planet makes 2.'],
+ [86,79,'TRAPPIST-1 e',.41,6.1*1.2,.05,'#7fb6c9','In the habitable zone; the planet most often called Earth-like. For every 3 orbits it makes, the next makes 2.'],
+ [40,79,'TRAPPIST-1 f',.54,9.21*1.2,.05,'#8fc4b0','In the habitable zone. For every 4 orbits it makes, the next makes 3.'],
+ [57,79,'TRAPPIST-1 g',.66,12.35*1.2,.055,'#9fb0d9','Outermost of the six shown, at the outer edge of the habitable zone.']]
+ .forEach(([n,h,obj,R,P,r,col,fact])=>orb(mk(n,'planet',{obj,type:'planet of '+by[h].obj,r,col,fact,lt:70}),by[h],R,P,PLANE[h]));
+const MTILT={E:.09,38:.05,84:.47,3:1.71,98:2.74};
+[[30,'E','The Moon',.22,6,.03,'It steadies Earth\'s tilt and raises the tides.'],[32,38,'Io',.32,1.77,.03,'The most volcanic world known, kneaded constantly by Jupiter\'s pull.'],
+ [44,38,'Europa',.4,3.55,.028,'Hides a salt-water ocean beneath its ice.'],[83,38,'Ganymede',.5,7.15,.035,'The largest moon in the solar system, bigger than the planet Mercury.'],
+ [99,38,'Callisto',.64,16.7,.033,'One of the most heavily cratered surfaces known: it has taken impacts for about four billion years.'],
+ [82,84,'Enceladus',.3,1.37,.02,'Ice fountains keep repainting its surface, making it one of the most reflective bodies in the solar system.'],
+ [34,84,'Rhea',.38,4.52,.024,'Saturn\'s second-largest moon.'],[14,84,'Titan',.55,15.9,.035,'Veiled in a thick orange haze that hides its surface.'],
+ [5,3,'Titania',.3,8.7,.024,'Uranus\'s largest moon, named after the fairy queen.'],[35,3,'Oberon',.38,13.5,.024,'Named after the fairy king.'],
+ [80,98,'Triton',.3,5.88,.028,'Orbits backwards, against Neptune\'s spin: the only large moon in the solar system to do so.']]
+ .forEach(([n,p,obj,R,P,r,fact])=>orb(mk(n,'moon',{obj,type:'moon of '+by[p].obj,r,col:n===14?'#e0b070':n===44?'#e8dcc8':n===32?'#e8d070':'#d9dde8',fact,lt:110}),by[p],R,P,tiltIn(EU,EV,ECL,MTILT[p],rnd(0,TAU))));
+[[20,21,'Beta Lyrae Aa','Beta Lyrae Ab',63.2,14.8,960,'#b8c8ff','#cad6ff',.5,.4,.5,4,'An eclipsing pair: every 12.9 days one star passes in front of the other and the light dims, then returns.'],
+ [73,74,'Alpha Centauri A','Alpha Centauri B',315.7,-.7,4.37,'#fff1d0','#ffd8a8',.42,.36,.6,16,'The nearest stars to the Sun, 4.4 light years away. They circle each other every 80 years; Proxima Centauri orbits them both.'],
+ [75,76,'Mizar','Alcor',113.1,61.6,83,'#e6ecff','#f0f4ff',.45,.3,.9,40,'Alcor sits so close to Mizar that Arab observers called it al-Suhā, the overlooked one, and used it as a test of keen eyesight.'],
+ [60,61,'Procyon A','Procyon B',213.7,13,11.5,'#fbf8ef','#ffffff',.45,.2,.55,12,'A living star beside a white dwarf: the cooling remnant of a star whose life has ended.'],
+ [71,72,'Spica A','Spica B',316.1,50.8,250,'#a9bcff','#bccaff',.5,.38,.4,3,'Two hot blue stars so close they circle every four days, each pulling the other out of round.'],
+ [91,92,'Castor A','Castor B',187.4,22.5,51,'#e4ebff','#e4ebff',.42,.4,.55,10,'Looks like one star but is six: three pairs bound together.'],
+ [58,59,'Capella Aa','Capella Ab',162.6,4.6,43,'#fff0c8','#fff4d8',.48,.45,.5,6,'Two yellow giant stars circling each other every 104 days.'],
+ [22,23,'61 Cygni A','61 Cygni B',82.3,-5.8,11.4,'#ffcf99','#ffc285',.36,.32,.6,20,'The first star whose distance from the Sun was ever measured (Friedrich Bessel, 1838).'],
+ [24,25,'Porrima A','Porrima B',298,61,38,'#fdf8ee','#fdf8ee',.4,.4,.55,18,'Two nearly identical stars on a 169-year orbit.']]
+ .forEach(([a,b,oa,ob,l,bb,d,ca,cb,ra,rb,sep,P,fact])=>{const bc=Object.assign(at(l,bb,d),{kids:[],bary:1}),pl=tilt(rnd(.3,1.3),rnd(0,TAU));
+  const A=orb(mk(a,'binary',{obj:oa,type:'double star',dly:d,col:ca,r:ra,fact}),bc,sep/2,P,pl),Bm=orb(mk(b,'binary',{obj:ob,type:'double star',dly:d,col:cb,r:rb,fact}),bc,sep/2,P,pl);Bm.a=A.a+Math.PI;pos(Bm);A.mate=Bm;Bm.mate=A});
+[[8,'Rigel','blue supergiant',209.2,-25.2,860,'#a9c0ff',1.1,'Around 100,000 times as luminous as the Sun. Its name comes from the Arabic rijl al-jabbār, "the foot of the giant".'],
+ [9,'Betelgeuse','red supergiant',199.8,-9,550,'#ffa060',1.3,'Near the end of its life, and wide enough to swallow the orbit of Mars. Arab astronomers called its constellation, Orion, al-Jabbār: the Giant.'],
+ [10,'UY Scuti','red supergiant',27,-.3,5900,'#ff9a5a',1.3,'One of the largest stars known by radius.'],
+ [15,'Eta Carinae','luminous blue variable',287.6,-.6,7500,'#c8d6ff',1.2,'In 1843 it erupted and briefly became the second-brightest star in the sky. Still among the most massive stars known, it sits inside the Carina Nebula.'],
+ [33,'VY Canis Majoris','red hypergiant',239.4,-5.1,3900,'#ff8a55',1.4,'So large that, placed where the Sun is, it would reach beyond the orbit of Jupiter.'],
+ [36,'Deneb','white supergiant',84.3,2,2600,'#e6ecff',1.1,'One of the most luminous stars visible to the naked eye. Its name is from the Arabic dhanab, "tail".'],
+ [37,'Mu Cephei','red supergiant',100.6,4.3,3000,'#ff7a45',1.2,'Herschel\'s Garnet Star, among the largest stars visible to the naked eye.'],
+ [41,'Achernar','blue main-sequence star',290.8,-58.8,139,'#b0c4ff',.9,'Spins so fast that it bulges at the equator. Its name is from the Arabic ākhir an-nahr, "the end of the river".'],
+ [53,'Pistol Star','blue hypergiant',.15,-.05,25000,'#b8c8ff',1.2,'Near the galaxy\'s centre; one of the most luminous stars known, hidden from our eyes by dust.'],
+ [54,'Aldebaran','orange giant',181,-20.2,65,'#ffb46e',1,'From the Arabic al-dabarān, "the follower", because it follows the Pleiades across the sky.'],
+ [69,'Arcturus','orange giant',15.1,69.1,37,'#ffc382',1,'The brightest star in the northern half of the sky.'],
+ [70,'Rho Cassiopeiae','yellow hypergiant',115.5,-4.6,3400,'#ffe6a8',1.2,'A rare yellow hypergiant that throws off shells of gas in great outbursts.'],
+ [78,'Alnilam','blue supergiant',205.2,-17.2,2000,'#b0c6ff',1.1,'The middle star of Orion\'s Belt. Its name is from the Arabic an-niẓām, "the string of pearls".'],
+ [85,'Canopus','white giant',261.2,-25.3,310,'#f2f2ff',1.1,'The second-brightest star in the night sky, called Suhayl in Arabic. Spacecraft have used it as a guide star to hold their bearings.'],
+ [81,'Antares','red supergiant',351.9,15.1,550,'#ff8050',1.3,'Its name means "rival of Mars", for its red colour.'],
+ [90,'Mira','pulsating red giant',167.8,-57.9,300,'#ff9060',1,'Its light swells and fades over about 11 months.']]
+ .forEach(([n,obj,type,l,b,d,col,r,fact])=>mk(n,'giant',Object.assign(at(l,b,d),{obj,type,dly:d,col,r,fact})));
+[[19,'Orion Nebula',209,-19.4,1344,'#ff8fb0',7,'The nearest large region where stars are being born; it can be seen with the naked eye.'],
+ [31,'Eagle Nebula',17,.8,5700,'#7fd6c8',7,'Home of the "Pillars of Creation", columns of gas where new stars are forming.'],
+ [26,'Lagoon Nebula',6,-1.2,4100,'#ff7a9a',8,'A great cloud of star birth, visible to the naked eye in Sagittarius.'],
+ [27,'Helix Nebula',36.2,-57.1,650,'#5fd0e0',5,'The cast-off outer layers of a dying star, shaped like an enormous eye.'],
+ [50,'Crab Nebula',184.6,-5.8,6500,'#8fb0ff',5,'The remains of a supernova that astronomers saw and recorded in 1054; it was bright enough to see by day for weeks.'],
+ [43,'Ring Nebula',63.2,13.9,2300,'#7fe0c0',4,'A glowing ring of gas thrown off by a dying star in Lyra.'],
+ [45,'Carina Nebula',287.6,-.7,8500,'#e08aff',12,'One of the largest and brightest nebulae in our sky, several times wider than the Orion Nebula. Eta Carinae shines inside it.']]
+ .forEach(([n,obj,l,b,d,col,size,fact])=>mk(n,'nebula',Object.assign(at(l,b,d),{obj,type:'nebula',dly:d,col,size,sight:size+14,fact,r:.4,spr:nebSprite(col)})));
+[[96,'Messier 13 (Hercules Cluster)',59,40.9,22200,9,'Several hundred thousand stars packed into a ball; among the oldest objects in the galaxy.'],
+ [97,'Omega Centauri',309.1,15,17000,12,'The largest globular cluster in the galaxy, with about ten million stars; probably the core of a smaller galaxy the Milky Way absorbed.'],
+ [88,'47 Tucanae',305.9,-44.9,14700,10,'One of the brightest globular clusters, circling far below the galaxy\'s disc.']]
+ .forEach(([n,obj,l,b,d,size,fact])=>mk(n,'halo',Object.assign(at(l,b,d),{obj,type:'globular cluster',dly:d,size,fact,r:size*.35,col:'#ffe6bd',spr:clusterSprite()})));
+const CM=[[18,'1I/ʻOumuamua','The first object from another star ever seen passing through the solar system (2017).'],[49,'2I/Borisov','The first interstellar comet ever seen (2019).'],[87,'3I/ATLAS','The third interstellar object, discovered in July 2025.']]
+ .map(([n,obj,fact])=>{const c=mk(n,'comet',{obj,type:'interstellar visitor',fact,r:.25,trail:[],tt:0});spawn(c);return c});
+const G=B.filter(b=>b.kind==='giant'),N=B.filter(b=>b.kind==='nebula');
+const watchable=b=>['sun','giant','binary','comet'].includes(b.kind),inSight=(b,nb)=>dist3(b,nb)<nb.sight;
+const GMS=900,GMG=380;
+function spawn(c){const d=nrm([rnd(-1,1),rnd(-1,1),rnd(-.5,.5)]),R=105,v=rnd(7,10),off=nrm(cross(d,[rnd(-1,1),rnd(-1,1),rnd(-1,1)])).map(x=>x*rnd(2,22));
+ c.x=SUNP.x+d[0]*R;c.y=SUNP.y+d[1]*R;c.z=SUNP.z+d[2]*R;const t=nrm([SUNP.x+off[0]-c.x,SUNP.y+off[1]-c.y,SUNP.z+off[2]-c.z]);c.vx=t[0]*v;c.vy=t[1]*v;c.vz=t[2]*v;c.trail=[]}
+
+function nebSprite(){return 1}
+function clusterSprite(){return 1}
+const $=id=>document.getElementById(id);
+if(!window.THREE){$('load').textContent='This sky needs WebGL and could not load its 3D engine. Check your connection and reload.';throw new Error('three missing')}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---------- noise and procedural textures ----------
+function hash(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+function vn(x,y,px){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),w=a=>px?((a%px)+px)%px:a;
+ const a=hash(w(xi),yi),b=hash(w(xi+1),yi),c=hash(w(xi),yi+1),d=hash(w(xi+1),yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,o,px){let s=0,a=.5,f=1;for(let i=0;i<o;i++){s+=a*vn(x*f+i*17.3,y*f,px?px*f:0);f*=2;a*=.5}return s}
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)],mixc=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function tex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=fn(x/w,y/h),i=(y*w+x)*4;im.data[i]=p[0];im.data[i+1]=p[1];im.data[i+2]=p[2];im.data[i+3]=p[3]??255}g.putImageData(im,0,0);
+ const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;return t}
+const SURF={
+ rock:(base,dark,cr)=>tex(256,128,(u,v)=>{const n=fbm(u*8,v*4,5,8);let c=mixc(hex(dark),hex(base),clamp(n*1.4-.2,0,1));if(cr){const k=fbm(u*24,v*12,2,24);if(k>.68)c=c.map(x=>x*.7)}return c}),
+ bands:(cols,turb,spot)=>tex(512,256,(u,v)=>{const w=fbm(u*6,v*3,4,6)*turb,t=v*cols.length*1.7+w*3;const i=Math.floor(t)%cols.length,f=t-Math.floor(t);
+  let c=mixc(hex(cols[(i+cols.length)%cols.length]),hex(cols[(i+1)%cols.length]),f*f*(3-2*f));if(spot){const dx=(u-.62)*4,dy=(v-.62)*9;const r=dx*dx+dy*dy;if(r<1)c=mixc(hex('#c8553a'),c,r)}return c}),
+ earth:()=>tex(512,256,(u,v)=>{const lat=Math.abs(v-.5)*2,n=fbm(u*5,v*2.5,6,5),cl=fbm(u*9+3,v*5,5,9);let c=n>.53?mixc(hex('#3f7a3a'),hex('#b59a62'),clamp((n-.53)*5+lat*.6,0,1)):mixc(hex('#0b2f6b'),hex('#1d5fa8'),n*1.6);
+  if(lat>.82)c=hex('#eef4f8');const k=clamp((cl-.5)*3,0,.9);return mixc(c,[245,248,252],k)}),
+ smooth:(a,b)=>tex(256,128,(u,v)=>mixc(hex(a),hex(b),clamp(fbm(u*4,v*8,4,4)*1.2-.1+Math.sin(v*18)*.05,0,1)))
+};
+// ---------- renderer ----------
+const gl=$('gl'),ov=$('ov'),ox=ov.getContext('2d');
+let R3;try{R3=new THREE.WebGLRenderer({canvas:gl,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'})}catch(e){$('load').textContent='This sky needs WebGL, which this browser has turned off.';throw e}
+const PR=Math.min(devicePixelRatio||1,1.6);R3.setPixelRatio(PR);R3.setClearColor(0x020309,1);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.002,60000);camera.up.set(0,0,1);
+const composer=new THREE.EffectComposer(R3);const RP=new THREE.RenderPass(scene,camera);composer.addPass(RP);
+const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(512,512),1.05,.6,.22);composer.addPass(bloom);
+let W=1,H=1,FOC=1;const U3={uScale:{value:1},uPR:{value:PR},uT:{value:0}};
+function size(){W=innerWidth;H=innerHeight;R3.setSize(W,H);composer.setSize(W,H);camera.aspect=W/H;camera.updateProjectionMatrix();FOC=H/2/Math.tan(25*rad);U3.uScale.value=FOC*PR;ov.width=W*PR;ov.height=H*PR;ox.setTransform(PR,0,0,PR,0,0)}
+const resizeObs=new ResizeObserver(size);resizeObs.observe(document.body);size();
+const LD=['#include <common>\n#include <logdepthbuf_pars_vertex>\n','\n#include <logdepthbuf_vertex>\n','#include <logdepthbuf_pars_fragment>\n','\n#include <logdepthbuf_fragment>\n'];
+const PTV=LD[0]+`attribute float size;attribute float minpx;attribute float fade;attribute vec3 color;uniform float uScale;uniform float uPR;uniform float uMax;uniform float uNear;uniform float uK;varying vec3 vC;varying float vA;varying float vS;
+void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;float s=size*uScale/max(-mv.z,1e-4);float m=minpx*uPR;
+gl_PointSize=clamp(max(s,m),0.,uMax*uPR);vS=gl_PointSize/uPR;vA=mix(1.,clamp(s/m,.06,1.),fade)*smoothstep(uNear*.15,uNear,-mv.z)*min(1.,uMax*uPR/max(s,1.))*uK;vC=color;`+LD[1]+`}`;
+const PTF=(spike,sharp)=>LD[2]+`varying vec3 vC;varying float vA;varying float vS;void main(){`+LD[3]+`vec2 p=gl_PointCoord-.5;float d=length(p)*2.;
+float a=exp(-d*d*${sharp})+exp(-d*5.)*.28;${spike?'a+=(exp(-abs(p.x)*70.)+exp(-abs(p.y)*70.))*max(0.,1.-d)*.45*smoothstep(90.,25.,vS);a*=mix(1.,.45,smoothstep(40.,200.,vS));':''}a*=smoothstep(1.,.75,d);gl_FragColor=vec4(vC*a*vA,1.);}`;
+const pointsMat=(spike,sharp,mx=320,nr=0)=>new THREE.ShaderMaterial({uniforms:{...U3,uMax:{value:mx},uNear:{value:nr},uK:{value:1}},vertexShader:PTV,fragmentShader:PTF(spike,sharp),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+function cloud(pts,mat,par=scene){const g=new THREE.BufferGeometry(),n=pts.length,P=new Float32Array(n*3),C=new Float32Array(n*3),S=new Float32Array(n),M=new Float32Array(n),F=new Float32Array(n);
+ pts.forEach((p,i)=>{P.set([p[0],p[1],p[2]],i*3);C.set(p[3],i*3);S[i]=p[4];M[i]=p[5];F[i]=p[6]});
+ g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('size',new THREE.BufferAttribute(S,1));g.setAttribute('minpx',new THREE.BufferAttribute(M,1));g.setAttribute('fade',new THREE.BufferAttribute(F,1));
+ const o=new THREE.Points(g,mat);o.frustumCulled=false;par.add(o);return o}
+const col3=(h,k)=>hex(h).map(x=>x/255*k);
+// ---------- the galaxy: bulge, bar, four arms (pitch 13°), star-forming knots, diffuse disc, real satellite galaxies ----------
+const PHS=-Math.PI/2,ARMK=Math.tan(13*rad),ARMS=[['Norma and Outer Arm',219],['Scutum–Centaurus Arm',304],['Sagittarius–Carina Arm',423],['Perseus Arm',588]];
+const GP=[],nearSun=(x,y,z)=>Math.hypot(x-SUNP.x,y-SUNP.y,z-SUNP.z)<45;
+const gp=(x,y,z,c,k,s)=>{if(!nearSun(x,y,z))GP.push([x,y,z,col3(c,k),s,1.1,1])};
+for(let i=0;i<16000;i++){const r=Math.abs(gauss())*85,t=rnd(0,TAU);gp(r*Math.cos(t),r*Math.sin(t)*.8,gauss()*42*Math.exp(-r/120),Math.random()<.5?'#ffd59a':'#ffbf7a',.3,rnd(2,4))}
+const BARA=Math.atan2(-178,-91);for(let i=0;i<7000;i++){const t=gauss()*150,s=gauss()*28;gp(t*Math.cos(BARA)-s*Math.sin(BARA),t*Math.sin(BARA)+s*Math.cos(BARA),gauss()*14,'#ffcc88',.38,rnd(2,3.5))}
+const ARMC=['#9fb8ff','#c9d6ff','#ffffff','#ffe2b8','#aac4ff'];
+ARMS.forEach(([,a],j)=>{const major=j%2===1;for(let i=0;i<(major?22000:15000);i++){const r=150+Math.random()**1.15*880,ph=PHS+Math.log(r/a)/ARMK,s=gauss()*(16+r*.06)*(Math.random()<.25?2.2:1),f=1.15-r/1100;
+  gp(r*Math.cos(ph)-s*Math.sin(ph),r*Math.sin(ph)+s*Math.cos(ph),gauss()*5,ARMC[i%5],(major?.5:.38)*f,rnd(1.2,2.6))}
+ for(let i=0;i<60;i++){const r=180+Math.random()*760,ph=PHS+Math.log(r/a)/ARMK,cx=r*Math.cos(ph)+gauss()*8,cy=r*Math.sin(ph)+gauss()*8;for(let k=0;k<26;k++)gp(cx+gauss()*5,cy+gauss()*5,gauss()*2,Math.random()<.7?'#ff6f9a':'#9fc0ff',.6,rnd(1.5,3))}});
+for(let i=0;i<14000;i++){const r=110+Math.random()**.75*950,t=rnd(0,TAU);gp(r*Math.cos(t),r*Math.sin(t),gauss()*11,Math.random()<.6?'#b8b0e8':'#ffd9b0',.2,rnd(1.2,2.5))}
+// Magellanic Clouds at their true places (160,000 and 200,000 light years)
+[[280.5,-32.9,160000,7000,70],[302.8,-44.3,200000,3500,45]].forEach(([l,b,d,n,sz])=>{const c=at(l,b,d);for(let i=0;i<n;i++)GP.push([c.x+gauss()*sz,c.y+gauss()*sz*.6,c.z+gauss()*sz*.5,col3(Math.random()<.2?'#ff8fb0':'#cdd8ff',.22),rnd(2,4),1,1])});
+const galaxy=cloud(GP,pointsMat(false,'7.',9,170));
+// diffuse disc light under the particles
+{const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d'),k=1024/2400;g.translate(512,512);g.globalCompositeOperation='lighter';
+ let gr=g.createRadialGradient(0,0,0,0,0,260*k);gr.addColorStop(0,'rgba(255,210,150,.55)');gr.addColorStop(1,'rgba(255,190,120,0)');g.fillStyle=gr;g.fillRect(-512,-512,1024,1024);
+ ARMS.forEach(([,a])=>{for(let r=150;r<1050;r+=4){const ph=PHS+Math.log(r/a)/ARMK,x=r*Math.cos(ph)*k,y=-r*Math.sin(ph)*k,rr=(22+r*.08)*k*2.2;const q=g.createRadialGradient(x,y,0,x,y,rr);q.addColorStop(0,`rgba(140,165,255,${.05*(1.1-r/1100)})`);q.addColorStop(1,'rgba(140,165,255,0)');g.fillStyle=q;g.fillRect(x-rr,y-rr,rr*2,rr*2)}});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,opacity:.9}));scene.add(m);window.__disc=m}
+// Andromeda, far beyond, in its true direction
+{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.translate(128,128);g.scale(1,.32);let gr=g.createRadialGradient(0,0,0,0,0,120);gr.addColorStop(0,'rgba(255,236,200,.9)');gr.addColorStop(.15,'rgba(230,215,255,.35)');gr.addColorStop(1,'rgba(160,170,255,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,120,0,TAU);g.fill();
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));const v=dirLB(121.2,-21.6);sp.position.set(SUNP.x+v[0]*16000,SUNP.y+v[1]*16000,SUNP.z+v[2]*16000);sp.scale.set(700,700,1);sp.material.opacity=.3;sp.material.rotation=.6;scene.add(sp)}
+const CTX=[{nm:'Large Magellanic Cloud',...at(280.5,-32.9,160000)},{nm:'Small Magellanic Cloud',...at(302.8,-44.3,200000)},(()=>{const v=dirLB(121.2,-21.6);return{nm:'Andromeda Galaxy',x:SUNP.x+v[0]*16000,y:SUNP.y+v[1]*16000,z:SUNP.z+v[2]*16000}})()]
+ .concat(ARMS.map(([nm,a],j)=>{const ph=PHS+[4.2,3.1,2,1][j],r=a*Math.exp(ARMK*[4.2,3.1,2,1][j]);return{nm,x:r*Math.cos(ph),y:r*Math.sin(ph),z:0,arm:1}}));
+// background sky: distant stars on a sphere that travels with the camera
+const sky=new THREE.Group();scene.add(sky);
+{const pts=[];for(let i=0;i<9000;i++){const u=rnd(-1,1),t=rnd(0,TAU),q=Math.sqrt(1-u*u),k=Math.random()**3;pts.push([q*Math.cos(t)*30000,q*Math.sin(t)*30000,u*30000,col3(['#cfd9ff','#ffffff','#ffe6c8','#ffd0a8'][i%4],.25+k*.9),0,.6+k*1.6,0])}sky.add(cloud(pts,pointsMat(false,'9.')))}
+// ---------- named bodies ----------
+const STARV=LD[0]+`varying vec3 vN;varying vec3 vP;varying vec3 vW;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;`+LD[1]+`}`;
+const NOISE=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return .5*n3(p)+.25*n3(p*2.03)+.125*n3(p*4.1)+.0625*n3(p*8.3);}`;
+const STARF=LD[2]+`uniform vec3 col;uniform float gran;uniform float uT;varying vec3 vN;varying vec3 vP;varying vec3 vW;`+NOISE+`
+void main(){`+LD[3]+`vec3 V=normalize(cameraPosition-vW);float mu=max(dot(normalize(vN),V),0.);float limb=.3+.7*pow(mu,.55);float n=fb(vP*4.+vec3(uT*.08));float s=fb(vP*12.-vec3(uT*.05));
+vec3 c=col*limb*(1.+gran*((n-.5)*1.6+(s-.5)*.6));c+=col*pow(1.-mu,3.)*.6;gl_FragColor=vec4(c*1.6,1.);}`;
+const PLV=LD[0]+`varying vec3 vN;varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;`+LD[1]+`}`;
+const PLF=LD[2]+`uniform sampler2D map;uniform vec3 lp;uniform vec3 atm;uniform float atmK;varying vec3 vN;varying vec3 vW;varying vec2 vUv;
+void main(){`+LD[3]+`vec3 N=normalize(vN),L=normalize(lp-vW),V=normalize(cameraPosition-vW);float d=dot(N,L);vec3 c=texture2D(map,vUv).rgb;
+float lit=smoothstep(-.08,.35,d)*max(d,0.)*1.25+.025;vec3 o=c*lit;float rim=pow(1.-max(dot(N,V),0.),2.6);o+=atm*rim*atmK*smoothstep(-.35,.4,d);
+float spec=pow(max(dot(reflect(-L,N),V),0.),40.)*step(.53,1.-c.g+c.b*.3)*.0;gl_FragColor=vec4(o+spec,1.);}`;
+const SPH=new THREE.SphereGeometry(1,48,32),SPHlo=new THREE.SphereGeometry(1,24,16);
+const meshes=[];
+function axisQ(axis){return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...axis).normalize())}
+const tiltAxis=deg=>{const a=deg*rad;return[0,1,2].map(k=>Math.cos(a)*ECL[k]+Math.sin(a)*EU[k])};
+const PTEX={E:()=>SURF.earth(),39:()=>SURF.rock('#a8a29a','#5a5550',1),6:()=>SURF.smooth('#e8d3a0','#c9a868'),7:()=>SURF.rock('#c9643a','#6e3420',0),
+ 38:()=>SURF.bands(['#d8c3a0','#b08a62','#efe2c8','#a87c52','#e6d2b0','#c49a6c'],1,1),84:()=>SURF.bands(['#eadbb0','#d6bf88','#f2e8c8','#cdb07a'],.6),
+ 3:()=>SURF.smooth('#a8e2e6','#8ccfd6'),98:()=>SURF.bands(['#4f72d9','#3c5ec8','#6f8fe6','#4a6ad2'],.8),
+ 30:()=>SURF.rock('#c8c6c2','#6e6c68',1),32:()=>SURF.rock('#f0d860','#b06a2a',1),44:()=>SURF.rock('#efe6d6','#b89a78',0),83:()=>SURF.rock('#a8a096','#5e564c',1),99:()=>SURF.rock('#7a7068','#3a332e',1),
+ 82:()=>SURF.smooth('#ffffff','#e6eef2'),34:()=>SURF.rock('#d8d6d2','#8c8a86',1),14:()=>SURF.smooth('#e3a858','#c88a3c'),5:()=>SURF.rock('#cfc8c4','#7c7470',1),35:()=>SURF.rock('#bdb2aa','#6c625c',1),80:()=>SURF.rock('#e8d6d0','#a48c86',0)};
+const AXT={E:23.4,39:0,6:177,7:25,38:3,84:26.7,3:97.8,98:28};
+const ATM={E:['#5fa8ff',1.1],6:['#ffe0a0',.7],14:['#ffb060',.8],3:['#a0f0ff',.5],98:['#6f9fff',.5],84:['#ffe6b0',.25],38:['#ffe0c0',.25]};
+const starKinds=['sun','giant','binary','core'],litKinds=['planet','earth','moon'];
+B.forEach(b=>{let m;
+ if(starKinds.includes(b.kind)){m=new THREE.Mesh(b.r>.7?SPH:SPHlo,new THREE.ShaderMaterial({uniforms:{col:{value:new THREE.Vector3(...col3(b.col,1))},gran:{value:b.kind==='giant'&&/red|orange/.test(b.type)?.9:.35},uT:U3.uT},vertexShader:STARV,fragmentShader:STARF}))}
+ else if(litKinds.includes(b.kind)){const t=PTEX[b.n]?PTEX[b.n]():(b.r>.09?SURF.bands([b.col,'#'+mixc(hex(b.col),[255,255,255],.35).map(x=>Math.round(x).toString(16).padStart(2,'0')).join(''),b.col,'#'+mixc(hex(b.col),[0,0,0],.3).map(x=>Math.round(x).toString(16).padStart(2,'0')).join('')],.9):SURF.rock(b.col,'#30302e',0));
+  const a=ATM[b.n];m=new THREE.Mesh(b.r>.1||b.n==='E'?SPH:SPHlo,new THREE.ShaderMaterial({uniforms:{map:{value:t},lp:{value:new THREE.Vector3()},atm:{value:new THREE.Vector3(...col3(a?a[0]:'#ffffff',1))},atmK:{value:a?a[1]:.08}},vertexShader:PLV,fragmentShader:PLF}));
+  m.quaternion.copy(axisQ(b.solar||b.kind==='moon'?tiltAxis(AXT[b.n]??0):[0,0,1]));m.userData.spin=b.n==='E'?.6:b.r>.1?1.2:.3}
+ else if(b.kind==='centre'){m=new THREE.Mesh(SPH,new THREE.MeshBasicMaterial({color:0}));
+  const ring=new THREE.Mesh(new THREE.RingGeometry(1.25,3.4,128,1),new THREE.ShaderMaterial({uniforms:U3,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+   vertexShader:LD[0]+'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);'+LD[1]+'}',
+   fragmentShader:LD[2]+'uniform float uT;varying vec2 vP;void main(){'+LD[3]+'float r=length(vP),a=atan(vP.y,vP.x);float k=smoothstep(1.25,1.5,r)*smoothstep(3.4,1.6,r);float dop=1.+.7*sin(a+uT*.5);vec3 c=mix(vec3(1.,.55,.2),vec3(1.,.92,.75),smoothstep(2.6,1.4,r));gl_FragColor=vec4(c*k*dop*1.4,1.);}'}));
+  ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(.3,-.5,.8).normalize());m.add(ring)}
+ if(!m)return;m.scale.setScalar(b.kind==='centre'?b.r:b.r);m.position.set(b.x,b.y,b.z);scene.add(m);b.mesh=m;meshes.push(b)});
+// Saturn's rings, in Saturn's equator
+{const s=by[84],rm=new THREE.Mesh(new THREE.RingGeometry(1.24,2.3,160,1),new THREE.ShaderMaterial({uniforms:{lp:{value:new THREE.Vector3()}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:LD[0]+'varying vec2 vP;varying vec3 vW;void main(){vP=position.xy;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;'+LD[1]+'}',
+ fragmentShader:LD[2]+'varying vec2 vP;varying vec3 vW;void main(){'+LD[3]+'float r=length(vP),x=(r-1.24)/1.06;float b=.5+.12*sin(x*60.)+.08*sin(x*170.+1.);b*=smoothstep(0.,.05,x)*smoothstep(1.,.92,x)*(1.-.85*smoothstep(.56,.575,x)*smoothstep(.61,.595,x));vec3 c=mix(vec3(.85,.74,.55),vec3(.95,.9,.78),x);gl_FragColor=vec4(c*.75,b*.6);}'}));
+ rm.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...tiltAxis(26.7)));s.mesh.add(rm);rm.quaternion.premultiply(s.mesh.quaternion.clone().invert())}
+// glow points for everything luminous
+const GLOWK={sun:6,giant:5,binary:9,core:6,comet:14,centre:6,halo:3,nebula:0};const GLOWM={sun:7,giant:9,binary:5,core:4,comet:5,centre:9,halo:5};
+const glowB=B.filter(b=>GLOWK[b.kind]);
+const glow=cloud(glowB.map(b=>[b.x,b.y,b.z,col3(b.kind==='centre'?'#ffcf8a':b.kind==='comet'?'#c8fbff':b.col,b.kind==='halo'?.6:b.n===1?1.4:1.1),b.kind==='halo'?b.size*.5:b.r*GLOWK[b.kind],GLOWM[b.kind],0]),pointsMat(true,'30.',170,0));
+// globular clusters: thousands of real-looking old stars each
+B.filter(b=>b.kind==='halo').forEach(b=>{const pts=[],a=b.size*.16;for(let i=0;i<5000;i++){const u=Math.random(),r=Math.min(b.size*1.4,a/Math.sqrt(Math.pow(u,-2/3)-1)),v=nrm([gauss(),gauss(),gauss()]);pts.push([b.x+v[0]*r,b.y+v[1]*r,b.z+v[2]*r,col3(Math.random()<.3?'#ffd2a0':'#fff1dc',.55),rnd(.15,.3),.7,1])}cloud(pts,pointsMat(false,'9.'))});
+// nebulae: layered cloud sprites in their own colours, with young stars inside
+const CLOUDT=[0,1,2].map(s=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),im=g.createImageData(256,256);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const dx=x/128-1,dy=y/128-1,r=Math.hypot(dx,dy),n=fbm(x/40+s*9,y/40+s*5,5);const a=clamp((n-.32)*2.2,0,1)*clamp(1-r,0,1)**1.6;const i=(y*256+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=255;im.data[i+3]=a*255}
+ g.putImageData(im,0,0);return new THREE.CanvasTexture(c)});
+const NEB2={19:'#7fd0ff',31:'#ffc070',26:'#9fb0ff',27:'#ff7a6a',50:'#ffd080',43:'#ff8a7a',45:'#ff9fd0'};
+N.forEach(b=>{const S=b.size*1.5;for(let i=0;i<22;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:CLOUDT[i%3],color:new THREE.Color(Math.random()<.65?b.col:NEB2[b.n]),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:rnd(.045,.12),rotation:rnd(0,TAU)}));
+ const k=Math.abs(gauss());sp.position.set(b.x+gauss()*S*.35,b.y+gauss()*S*.35,b.z+gauss()*S*.25);sp.scale.setScalar(S*rnd(.6,1.3)*(1-k*.2));scene.add(sp)}
+ const pts=[];for(let i=0;i<70;i++)pts.push([b.x+gauss()*S*.3,b.y+gauss()*S*.3,b.z+gauss()*S*.2,col3(Math.random()<.5?'#cfe0ff':'#ffffff',.9),rnd(.05,.12),rnd(1,2.2),0]);cloud(pts,pointsMat(false,'12.'))});
+// comet tails
+CM.forEach(c=>{const n=90,g=new THREE.BufferGeometry();['position','color'].forEach(k=>g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*3),3)));['size','minpx','fade'].forEach(k=>g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n),1)));
+ const o=new THREE.Points(g,pointsMat(false,'8.'));o.frustumCulled=false;scene.add(o);c.tail=o});
+// orbit lines
+const orbits=[];U.forEach(b=>{if(b.kind==='binary')return;const pts=[];for(let i=0;i<=160;i++){const a=i/160*TAU,c=Math.cos(a),s=Math.sin(a);pts.push(new THREE.Vector3(b.R*(c*b.U[0]+s*b.V[0]),b.R*(c*b.U[1]+s*b.V[1]),b.R*(c*b.U[2]+s*b.V[2])))}
+ const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:b.kind==='core'?0xffe0b0:0x9fb0d8,transparent:true,opacity:b.kind==='core'?.22:.2,depthWrite:false}));scene.add(l);orbits.push([b,l])});
+// interaction threads
+const TMAX=600,thr=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+thr.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(TMAX*6),3));thr.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(TMAX*6),3));thr.frustumCulled=false;scene.add(thr);
+
+// ---------- camera ----------
+const VIEWS={galaxy:{T:{x:0,y:-120,z:0},dist:2400,pitch:.95},near:{T:{...SUNP},dist:300,pitch:.62},solar:{T:{...SUNP},dist:30,pitch:.7}};
+const cam={T:{...SUNP},yaw:.35,pitch:1.25,dist:9000,tdist:30,tpitch:.7,auto:!reduce};let CY,SY,CP,SP;
+let speed=reduce?.25:1,paused=false,simT=0,labels=true,mode='u',showAr=false,showTr=false,showObj=false,tix=0,sel=null,hov=null,follow=true,goal=null;
+$('spd').value=speed;$('turn').setAttribute('aria-pressed',cam.auto);if(reduce){cam.dist=30;cam.pitch=.7}
+const filt=new Set(),LT={halo:0,centre:0,core:3,sun:1,giant:1,nebula:.9,binary:1.4,comet:1,earth:16,planet:70,moon:110};
+const camP=new THREE.Vector3();
+function placeCam(){CY=Math.cos(cam.yaw);SY=Math.sin(cam.yaw);CP=Math.cos(cam.pitch);SP=Math.sin(cam.pitch);const f=[CP*SY,CP*CY,-SP];
+ camera.position.set(cam.T.x-f[0]*cam.dist,cam.T.y-f[1]*cam.dist,cam.T.z-f[2]*cam.dist);camera.up.set(SP*SY,SP*CY,CP);camera.lookAt(cam.T.x,cam.T.y,cam.T.z);camP.copy(camera.position);sky.position.copy(camP)}
+function proj(b){const dx=b.x-camP.x,dy=b.y-camP.y,dz=b.z-camP.z,d=dx*CP*SY+dy*CP*CY-dz*SP;if(d<.002){b.S=0;return}const s=FOC/d;b.S=s;b.D=d;b.X=W/2+(dx*CY-dy*SY)*s;b.Y=H/2-(dx*SP*SY+dy*SP*CY+dz*CP)*s}
+
+// ---------- simulation ----------
+function step(dt){
+ for(const b of U){b.a+=b.w*dt;pos(b)}
+ const n=Math.max(1,Math.ceil(dt/.01)),h=dt/n;
+ for(const c of CM){for(let k=0;k<n;k++){let ax=0,ay=0,az=0;const acc=(m,p,e)=>{const dx=p.x-c.x,dy=p.y-c.y,dz=p.z-c.z,d2=dx*dx+dy*dy+dz*dz+e,iv=m/(d2*Math.sqrt(d2));ax+=dx*iv;ay+=dy*iv;az+=dz*iv};
+  acc(GMS,SUNP,4);for(const g of G)acc(GMG,g,9);c.vx+=ax*h;c.vy+=ay*h;c.vz+=az*h;c.x+=c.vx*h;c.y+=c.vy*h;c.z+=c.vz*h}
+  const dx=c.x-SUNP.x,dy=c.y-SUNP.y,dz=c.z-SUNP.z;if(Math.hypot(dx,dy,dz)>130&&dx*c.vx+dy*c.vy+dz*c.vz>0)spawn(c);
+  c.tt+=dt;if(c.tt>.08){c.tt=0;c.trail.push([c.x,c.y,c.z]);if(c.trail.length>90)c.trail.shift()}}
+}
+const live=new Set();
+function events(){const now=new Set(),ev=(k,h)=>{now.add(k);if(!live.has(k)&&simT>2)log(h)};
+ for(const c of CM){for(const g of G)if(dist3(c,g)<10)ev(c.n+'g'+g.n,`${lk(c)} swings through the pull of ${lk(g)} (${g.obj})`);
+  if(dist3(c,SUNP)<12)ev(c.n+'s',`${lk(c)} (${c.obj}) crosses the solar system, bent by ${lk(by[1])}`);
+  for(const nb of N)if(inSight(c,nb))ev(c.n+'n'+nb.n,`${lk(c)} passes within the sight of ${lk(nb)} (${nb.obj})`)}
+ live.clear();now.forEach(k=>live.add(k))}
+const feed=$('feed');
+function log(h){const li=document.createElement('li');li.innerHTML=h;feed.prepend(li);while(feed.children.length>6)feed.lastChild.remove()}
+const lk=b=>`<button class="lk" data-n="${b.n}">${b.tr}</button>`;
+function related(b){if(!b||b.kind==='allah')return[];const r=[...b.kids];if(b.p&&!b.p.bary&&b.p!==GC)r.push(b.p);if(b.mate)r.push(b.mate);return r}
+const fk=b=>b.kind==='earth'?'planet':b.kind,dimOf=b=>filt.size&&!filt.has(fk(b))?.12:1;
+
+function sync(t){
+ U3.uT.value=t/1000;{const d=Math.hypot(cam.T.x-SUNP.x,cam.T.y-SUNP.y)<160?cam.dist:2000;const dg=Math.hypot(camP.x,camP.y,camP.z);window.__disc.material.opacity=.9*clamp((d-60)/500,0,1)*clamp((dg-60)/500,0,1);const dc=Math.hypot(cam.T.x,cam.T.y,cam.T.z)<200?cam.dist:2000;bloom.strength=(.75+.3*clamp((d-60)/800,0,1))*(.55+.45*clamp((dc-60)/600,0,1))}
+ for(const b of meshes){b.mesh.position.set(b.x,b.y,b.z);if(b.mesh.userData.spin)b.mesh.rotateY(b.mesh.userData.spin*.01*speed*(paused?0:1));
+  if(b.mesh.material.uniforms&&b.mesh.material.uniforms.lp){const L=b.kind==='moon'?b.p.p:b.p;b.mesh.material.uniforms.lp.value.set(L.x,L.y,L.z)}
+  b.mesh.visible=dimOf(b)===1||filt.size===0}
+ { const s=by[84];s.mesh.children[0].material.uniforms.lp.value.set(SUNP.x,SUNP.y,SUNP.z)}
+ const ga=glow.geometry.attributes;glowB.forEach((b,i)=>{ga.position.setXYZ(i,b.x,b.y,b.z);const k=dimOf(b),c=col3(b.kind==='centre'?'#ffcf8a':b.kind==='comet'?'#c8fbff':b.col,(b.kind==='halo'?.6:b.n===1?1.4:1.1)*k);ga.color.setXYZ(i,...c)});ga.position.needsUpdate=ga.color.needsUpdate=true;
+ for(const c of CM){const a=c.tail.geometry.attributes,n=c.trail.length,sp=Math.hypot(c.vx,c.vy,c.vz),d=Math.hypot(c.x-SUNP.x,c.y-SUNP.y,c.z-SUNP.z)||1;
+  for(let i=0;i<90;i++){let p,k;if(i<60){const j=n-1-i;if(j<0){a.size.setX(i,0);continue}p=c.trail[j];k=1-i/60}else{const q=(i-59)/30;p=[c.x+(c.x-SUNP.x)/d*q*(2+sp*.25),c.y+(c.y-SUNP.y)/d*q*(2+sp*.25),c.z+(c.z-SUNP.z)/d*q*(2+sp*.25)];k=(1-q)*.9}
+   a.position.setXYZ(i,...p);a.color.setXYZ(i,.55*k,.85*k,1*k);a.size.setX(i,.5*k+.1);a.minpx.setX(i,1.5*k+.3);a.fade.setX(i,1)}
+  for(const k of['position','color','size','minpx'])a[k].needsUpdate=true}
+ for(const [b,l] of orbits){l.position.set(b.p.x,b.p.y,b.p.z);const d=Math.hypot(b.p.x-camP.x,b.p.y-camP.y,b.p.z-camP.z);l.visible=d<b.R*(b.kind==='core'?60:300)&&dimOf(b)===1}
+ // threads: gravity, sight, selection
+ const P=thr.geometry.attributes.position,C=thr.geometry.attributes.color;let m=0;const seg=(a,b,c)=>{if(m>=TMAX)return;P.setXYZ(m*2,a.x,a.y,a.z);P.setXYZ(m*2+1,b.x,b.y,b.z);C.setXYZ(m*2,...c);C.setXYZ(m*2+1,...c);m++};
+ for(const c of CM)for(const g of G){const d=dist3(c,g);if(d<16)seg(c,g,col3('#a9c8ff',(1-d/16)*.9))}
+ for(const nb of N)for(const b of B)if(watchable(b)&&inSight(b,nb))seg(nb,b,col3(nb.col,.22));
+ const fb=sel||hov;if(fb)for(const r of related(fb))seg(fb,r,[.3,.27,.2]);
+ thr.geometry.setDrawRange(0,m*2);P.needsUpdate=C.needsUpdate=true}
+
+// ---------- overlay: names and rings ----------
+const minPx={sun:2.2,giant:2.6,binary:1.8,core:1.8,planet:1.3,earth:1.6,moon:1,comet:1.6,centre:2.5,nebula:6,halo:5};
+const PRI={centre:0,halo:1,sun:2,giant:3,nebula:4,earth:5,binary:6,comet:6,core:7,planet:8,moon:9};
+function overlay(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
+ const S0=FOC/cam.dist;
+ if(showObj){ox.font='italic 13px Jost, sans-serif';for(const a of CTX){if(a.arm&&S0>1.2)continue;proj(a);if(!a.S||a.X<0||a.X>W||a.Y<0||a.Y>H)continue;ox.globalAlpha=a.arm?Math.min(1,(1.2-S0)*2):.8;ox.lineWidth=3;ox.strokeStyle='rgba(2,3,9,.8)';ox.strokeText(a.nm,a.X,a.Y);ox.fillStyle='#bdb6e0';ox.fillText(a.nm,a.X,a.Y)}ox.globalAlpha=1}
+ for(const b of B)proj(b);
+ for(const b of[sel,hov])if(b&&b.S){const R=(b.spr?Math.max(b.size*b.S*.7,12):Math.max(b.r*b.S,minPx[b.kind]))+8;ox.strokeStyle=b===sel?'rgba(255,210,122,.9)':'rgba(255,255,255,.45)';ox.lineWidth=1.3;ox.beginPath();ox.arc(b.X,b.Y,R,0,TAU);ox.stroke()}
+ const boxes=[],free=(x,y,w,h)=>{for(const q of boxes)if(x<q[0]+q[2]&&x+w>q[0]&&y<q[1]+q[3]&&y+h>q[1])return false;boxes.push([x,y,w,h]);return true};
+ const cand=B.filter(b=>{if(!b.S||b.X<-60||b.X>W+60||b.Y<-30||b.Y>H+30)return false;if(b===sel||b===hov)return true;if(dimOf(b)<1)return false;if(typeof b.n==='number'?!labels:!showObj)return false;if(b.kind==='binary'&&b.S<60&&b.mate.n<b.n)return false;return b.S>=(b.lt??LT[b.kind])})
+  .sort((a,b)=>((b===sel||b===hov||b.n==='E')-(a===sel||a===hov||a.n==='E'))||a.D*(1+PRI[a.kind]*.04)-b.D*(1+PRI[b.kind]*.04));
+ ox.lineWidth=3.5;ox.strokeStyle='rgba(2,3,9,.85)';
+ for(const b of cand){const strong=b===sel||b===hov,named=typeof b.n==='number',pair=b.kind==='binary'&&b.S<60&&!strong;
+  const pr=pair?[b,b.mate]:[b],J=f=>pr.map(f).join(' · '),L=[];
+  if(named){if(showAr)L.push([J(x=>x.ar),`${strong?20:16}px Amiri, serif`,strong?25:21,strong?'#ffe3a6':'#f3ecda']);
+   L.push([J(x=>x.en),`${strong?15:12.5}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#f3ecda']);
+   if(showTr)L.push([J(x=>x.tr),`${strong?12.5:11}px Jost, sans-serif`,14,'#cfc9dc']);
+   if(showObj&&b.obj)L.push([pair?b.obj.replace(/ A$| Aa$/,''):b.obj,`italic ${strong?12.5:11}px Jost, sans-serif`,14,'#9d99b2'])}
+  else L.push([b.tr,`${strong?15:12.5}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#d9d3c4']);
+  const R=b.spr?Math.max(b.size*b.S*.6,10):Math.max(b.r*b.S,minPx[b.kind]);let y=b.Y+R+7;
+  let w=0,h=0;for(const l of L){ox.font=l[1];w=Math.max(w,ox.measureText(l[0]).width);h+=l[2]}
+  if(!free(b.X-w/2-2,y,w+4,h)&&!strong)continue;
+  for(const l of L){ox.font=l[1];ox.strokeText(l[0],b.X,y);ox.fillStyle=l[3];ox.fillText(l[0],b.X,y);y+=l[2]}}}
+
+let last=performance.now(),evAcc=0,relAcc=0,started=false;
+function frame(t){const real=Math.min(.05,(t-last)/1000),dt=real*(paused?0:speed);last=t;if(mode==='b')bodyStep(real);else{simT+=dt;step(dt);evAcc+=dt;if(evAcc>.25){evAcc=0;events()}}
+ if(cam.auto&&!ptrs.size)cam.yaw+=real*.035;
+ const tg=sel&&follow&&sel.kind!=='allah'?sel:goal;if(tg){cam.T.x+=(tg.x-cam.T.x)*.08;cam.T.y+=(tg.y-cam.T.y)*.08;cam.T.z+=(tg.z-cam.T.z)*.08}
+ if(cam.tpitch!=null){cam.pitch+=(cam.tpitch-cam.pitch)*.03;if(Math.abs(cam.tpitch-cam.pitch)<.002)cam.tpitch=null}
+ const gap=tg?Math.hypot(tg.x-cam.T.x,tg.y-cam.T.y,tg.z-cam.T.z):0,want=Math.max(cam.tdist,gap*.9);cam.dist*=Math.pow(want/cam.dist,started?.08:.025);
+ placeCam();if(mode==='b'){composer.render();overlayB()}else{sync(t);composer.render();overlay()}
+ if(!started){started=true;$('load').classList.add('gone');setTimeout(()=>{$('pill').classList.add('in');$('tour').classList.add('in')},1800)}
+ if(mode==='u'&&sel&&++relAcc>20){relAcc=0;renderRel()}
+ requestAnimationFrame(frame)}
+
+// ---------- card ----------
+const card=$('card');
+const ZOOM={moon:2.2,planet:5,earth:3,binary:8,core:40,comet:20,sun:14,nebula:75,giant:22,halo:160,centre:150};
+const ly=d=>d?` · ${d<100?d:(Math.round(d/(d<1000?10:100))*(d<1000?10:100)).toLocaleString('en')} light years from the Sun`:'';
+const narrow=()=>innerWidth<=600;
+function select(b){sel=b;if(!b){card.hidden=true;return}if(typeof b.n==='number'){tix=b.n;tourShow()}else if(b.kind==='allah'){tix=0;tourShow()}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=b.kind==='allah';openDrawer(false);
+ const k=KIND[b.kind],named=typeof b.n==='number';$('cMeta').textContent=named?`Name ${b.n} of 99 · ${k.s}`:k.s;
+ $('cAr').textContent=b.ar||'';$('cAr').hidden=!b.ar;$('cAr').style.color=b.kind==='allah'?'#fff3d6':b.col;$('cTr').textContent=showTr||!named?b.tr:b.en;$('cEn').textContent=b.en;$('cEn').hidden=!(showTr||!named);$('cAr').classList.toggle('ar-only',b.kind!=='allah');
+ $('cObj').hidden=!b.obj||b.kind==='centre';$('cObj').innerHTML=b.obj?`Placed on <b>${b.obj}</b>, ${b.type}${b.n===1?'':ly(b.dly)}`:'';$('cFact').textContent=b.fact||'';$('cFact').hidden=!b.fact;
+ $('cWhy').textContent=k.why;const nt=NOTE[b.n];$('cNote').hidden=!nt;$('cNote').textContent=nt||'';
+ card.hidden=false;card.scrollTop=0;renderRel();if(b.kind!=='allah')cam.tdist=b.n===1?30:ZOOM[b.kind];setView(null)}
+function renderRel(){const b=sel,L=[];if(!b)return;
+ if(b.kind==='allah')L.push('All ninety-nine names, and everything they are placed on, are below');
+ if(b.kind==='sun'){L.push(`Rules the system of ${b.sys}`);if(b.kids.length)L.push(`Lights ${b.kids.map(lk).join(', ')}`);else L.push('Has no known planets; it gives light alone')}
+ if(b.kind==='planet'||b.kind==='earth')L.push(`In the system of ${b.p.sys}: orbits and is lit by ${lk(b.p)}`);
+ if(b.kind==='moon')L.push(`Stays beside ${lk(b.p)} (${b.p.obj}), lit by ${lk(b.p.p)}`);
+ if((b.kind==='planet'||b.kind==='earth')&&b.kids.length)L.push('Attended by '+b.kids.map(x=>lk(x)+' ('+x.obj+')').join(', '));
+ if(b.mate)L.push(`Turns with its pair ${lk(b.mate)} (${b.mate.obj})`);
+ if(b.kind==='core')L.push(`Circles ${lk(GC)}, on its own tilt`);
+ if(b.kind==='centre')L.push('Circled by '+b.kids.map(lk).join(', '));
+ if(b.kind==='halo')L.push(`${Math.round(Math.abs(b.z)*50).toLocaleString('en')} light years ${b.z>0?'above':'below'} the galaxy's disc`);
+ if(b.kind==='nebula'){const ins=B.filter(o=>watchable(o)&&inSight(o,b));L.push(ins.length?`Watching ${ins.map(lk).join(', ')}`:'Nothing within its reach right now')}
+ else if(watchable(b))for(const nb of N)if(inSight(b,nb))L.push(`Within the sight of ${lk(nb)} (${nb.obj})`);
+ if(b.kind==='giant'){const cs=CM.filter(c=>dist3(c,b)<16);L.push(cs.length?`Pulling on ${cs.map(lk).join(', ')}`:'No visitor in its pull right now')}
+ if(b.kind==='comet'){const gs=G.filter(g=>dist3(b,g)<16);if(gs.length)L.push(`In the pull of ${gs.map(lk).join(', ')}`);const dx=b.x-SUNP.x,dy=b.y-SUNP.y,dz=b.z-SUNP.z;L.push(`${dx*b.vx+dy*b.vy+dz*b.vz>0?'Leaving':'Approaching'} the solar system`)}
+ $('rel').innerHTML=L.map(x=>`<li>${x}</li>`).join('')}
+document.addEventListener('click',e=>{const t=e.target.closest('.lk');if(t){mode==='b'?selB(BY[t.dataset.n]):select(by[t.dataset.n])}});
+$('allah').onclick=()=>mode==='b'?selB(BALLAH):select(ALLAH);$('close').onclick=()=>select(null);
+$('follow').onclick=()=>{follow=!follow;$('follow').setAttribute('aria-pressed',follow)};
+function openDrawer(o){document.body.classList.toggle('dopen',o);$('pill').setAttribute('aria-expanded',o);if(o&&narrow())select(null)}
+$('pill').onclick=()=>openDrawer(true);$('shut').onclick=()=>openDrawer(false);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(!card.hidden)select(null);else openDrawer(false)}
+ const r={ArrowLeft:[-.08,0],ArrowRight:[.08,0],ArrowUp:[0,.06],ArrowDown:[0,-.06]}[e.key];if(r){cam.yaw+=r[0];cam.pitch=Math.max(-1.52,Math.min(1.52,cam.pitch+r[1]));e.preventDefault()}});
+
+// ---------- pointer ----------
+const ptrs=new Map();let moved=0,pinch=null,panMode=false;
+function pick(x,y){let best=null,bd=1e9;for(const b of B){if(!b.S)continue;const R=b.spr?Math.max(b.size*b.S*.5,10):Math.max(b.r*b.S,5),d=Math.hypot(b.X-x,b.Y-y)-R;if(d<12&&d<bd){bd=d;best=b}}return best}
+function pan(dx,dy){const s=FOC/cam.dist,r=[CY,-SY,0],u=[SP*SY,SP*CY,CP];cam.T.x+=(-r[0]*dx+u[0]*dy)/s;cam.T.y+=(-r[1]*dx+u[1]*dy)/s;cam.T.z+=(-r[2]*dx+u[2]*dy)/s;follow=false;goal=null;$('follow').setAttribute('aria-pressed','false');setView(null)}
+gl.addEventListener('contextmenu',e=>e.preventDefault());
+gl.addEventListener('pointerdown',e=>{gl.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;panMode=e.button===2||e.shiftKey;gl.classList.add('drag');cam.tpitch=null;started&&(cam.tdist=cam.dist);
+ if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,dist:cam.dist,mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}});
+gl.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p){hov=mode==='b'?pickB(e.clientX,e.clientY):pick(e.clientX,e.clientY);gl.classList.toggle('hov',!!hov);return}
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cam.dist=cam.tdist=Math.max(.6,Math.min(9000,pinch.dist*pinch.d/(Math.hypot(a.x-b.x,a.y-b.y)||1)));pan(mx-pinch.mx,my-pinch.my);pinch.mx=mx;pinch.my=my;moved+=10}
+ else if(ptrs.size===1&&moved>4){if(panMode)pan(dx,dy);else{cam.yaw-=dx*.005;cam.pitch=Math.max(-1.52,Math.min(1.52,cam.pitch+dy*.005))}}});
+const upH=e=>{const had=ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)gl.classList.remove('drag');if(had&&e.type==='pointerup'&&moved<5&&!ptrs.size){mode==='b'?selB(pickB(e.clientX,e.clientY)):select(pick(e.clientX,e.clientY))}};
+gl.addEventListener('pointerup',upH);gl.addEventListener('pointercancel',upH);
+gl.addEventListener('wheel',e=>{e.preventDefault();cam.dist=cam.tdist=Math.max(.6,Math.min(9000,cam.dist*Math.exp(e.deltaY*.0015)));setView(null)},{passive:false});
+
+// ---------- controls ----------
+function setView(v){document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(!v)return;const V=VIEWS[v];select(null);goal={...V.T};cam.tdist=V.dist;cam.tpitch=V.pitch;openDrawer(false)}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+const kinds=['sun','planet','moon','binary','giant','nebula','core','halo','comet'];
+$('chips').innerHTML=kinds.map(k=>`<button class="chip" data-k="${k}" aria-pressed="false" style="--c:${KIND[k].c}"><i></i>${KIND[k].name}<em>${B.filter(b=>b.kind===k).length}</em></button>`).join('');
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.k;filt.has(k)?filt.delete(k):filt.add(k);c.setAttribute('aria-pressed',filt.has(k))});
+const fillNames=()=>{$('names').innerHTML=D.map(d=>`<option value="${d.tr}">${d.n}. ${d.en}${showAr?' · '+d.ar:''}${showObj?' · '+(mode==='b'?BY[d.n].part:by[d.n].obj):''}</option>`).join('')};fillNames();
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ًͯ-ْٰ'’ʻ\-\s]/g,'').replace(/^(al|ar|as|an|ash|ad|at|az|the)/,'');
+const named=B.filter(b=>typeof b.n==='number'||b.n==='E');
+function find(v){const q=norm(v);if(!q)return null;if(/^\d+$/.test(v.trim()))return by[+v];return named.find(b=>norm(b.tr)===q)||named.find(b=>norm(b.tr).startsWith(q))||named.find(b=>norm(b.en).includes(q)||norm(b.obj||'').includes(q)||norm(b.ar).includes(q))}
+$('q').addEventListener('input',e=>{const b=named.find(b=>b.tr===e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=find(e.target.value);if(b){mode==='b'?(BY[b.n]&&selB(BY[b.n])):select(b);e.target.blur()}}});
+// ---------- tour: Allah, then the 99 one by one ----------
+function tourShow(){const b=tix?(mode==='b'?BY[tix]:by[tix]):null;
+ $('tnum').textContent=tix?`${tix} of 99`:'The name above all';
+ $('ten').textContent=tix?b.en:'Allah';$('tar').textContent=tix?b.ar:'الله';$('tar').hidden=!showAr;
+ $('ttr').textContent=tix?b.tr:mode==='b'?'"And in yourselves. Do you not see?" (51:21)':'The name of the Essence, who is above the sky';$('ttr').hidden=!(showTr||!tix);
+ $('tob').textContent=tix?(mode==='b'?'in '+b.part:'on '+b.obj):'';$('tob').hidden=!(showObj&&tix)}
+function go(i){tix=(i+100)%100;if(mode==='b'){sel=null;card.hidden=true;openDrawer(false);if(!tix){goal={x:0,y:0,z:bZ()};follow=false;cam.tdist=bF();cam.tpitch=.05}else{const e=BY[tix];sel=e;follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');cam.tdist=e.zoom}tourShow();return}
+ if(!tix){setView('solar');tourShow();return}
+ const b=by[tix];sel=b;follow=true;goal=null;card.hidden=true;$('follow').setAttribute('aria-pressed','true');openDrawer(false);setView(null);
+ cam.tdist=b.n===1?30:ZOOM[b.kind];tourShow()}
+$('prev').onclick=()=>go(tix-1);$('next').onclick=()=>go(tix+1);
+$('tname').onclick=()=>mode==='b'?selB(tix?BY[tix]:BALLAH):select(tix?by[tix]:ALLAH);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='.'||e.key===']'||e.key==='PageDown')go(tix+1);if(e.key===','||e.key==='['||e.key==='PageUp')go(tix-1)});
+function setTog(k,v){if(k==='ar')showAr=v;if(k==='tr')showTr=v;if(k==='ob')showObj=v;
+ $('tg'+k[0].toUpperCase()+k[1]).setAttribute('aria-pressed',v);document.body.classList.toggle('sh-'+k,v);fillNames();tourShow();if(sel&&!card.hidden)(mode==='b'?selB:select)(sel);try{localStorage.setItem('names-'+k,v?'1':'')}catch(_){}}
+for(const k of['ar','tr','ob']){$('tg'+k[0].toUpperCase()+k[1]).onclick=()=>setTog(k,!{ar:showAr,tr:showTr,ob:showObj}[k]);try{if(localStorage.getItem('names-'+k))setTog(k,true)}catch(_){}}
+tourShow();
+$('lab').onclick=()=>{labels=!labels;$('lab').setAttribute('aria-pressed',labels)};
+$('turn').onclick=()=>{cam.auto=!cam.auto;$('turn').setAttribute('aria-pressed',cam.auto)};
+$('pause').onclick=()=>{paused=!paused;$('pause').setAttribute('aria-pressed',paused);$('pause').textContent=paused?'Play':'Pause'};
+$('spd').oninput=e=>{speed=+e.target.value};
+// ---------- the body: each name placed on the part whose work shows its meaning ----------
+// [n, part, system, [x,y,z] in cm (z up, figure faces -y, +x is the person's left), zoom, tag, note, fact]
+// tag: q Qur'an, h hadith, w Arabic root, c a reflection (no text links them)
+const SYS={
+ brain:{name:'Brain and nerves',c:'#8fe6ff',why:'Names of knowing, wisdom, governing and sustaining are placed in the brain and nerves, which learn, decide and keep the body running while we sleep.'},
+ senses:{name:'Senses',c:'#c9b6ff',why:'The Qur\'an names hearing and sight again and again as gifts (16:78, 76:2). Names of hearing, seeing, light, praise and watchfulness are placed in the senses of the face.'},
+ heart:{name:'Heart and blood',c:'#ff5a6a',why:'In the Qur\'an and hadith the heart is the centre of the person. Names of mercy, oneness, life and gathering are placed in the heart and the blood it moves.'},
+ breath:{name:'Breath',c:'#9ad0ff',why:'Names of withholding and extending, opening, expanding and truth are placed in breathing, which draws in and lets go some 20,000 times a day.'},
+ digest:{name:'Food and cleansing',c:'#ffb86b',why:'Names of provision, nourishment and need are placed in the organs that take in food; the names of harm and benefit in the kidneys, which sort what to keep from what to let go.'},
+ frame:{name:'Bones, muscles, hands and feet',c:'#ffe6c0',why:'Names of creating, strength, firmness and mending are placed in the frame. The hands and feet carry the names that the hadith of prayer, greeting and supplication link to them.'},
+ skin:{name:'Skin',c:'#d6b8ff',why:'The Qur\'an says the skin will testify (41:20–21) and shiver in awe (39:23). Names of covering, pardon, witness and majesty are placed in the skin, which covers and renews itself.'},
+ guard:{name:'Glands and defence',c:'#9dffb0',why:'Names of guarding, governing, balance and requital are placed in the glands that govern the body and the immune system that defends it.'},
+ origin:{name:'Origin and return',c:'#ffd27a',why:'Names of beginning, giving, counting, ending and remaining are placed where the body begins, in the womb\'s mark and the cell, and in the bone the hadith says it will be raised from.'}
+};
+const TAG={q:'From the Qur\'an',h:'From the hadith',w:'From the Arabic root',c:'A reflection: no verse or hadith makes this link'};
+const BODY=[
+[1,'the heart','heart',[3,-3,126],28,'h','The Prophet ﷺ said: "The hearts of the children of Adam are between two of the fingers of the Most Compassionate, like one heart; He turns it as He wills" (Muslim 2654).','About 100,000 beats a day, timed by its own pacemaker without being told.'],
+[2,'the navel, mark of the womb','origin',[0,-11.6,103],22,'h','"The womb (ar-rahim) is a branch from the Most Compassionate" (Bukhari 5988); in a hadith qudsi: "I am the Most Compassionate. I created the womb and gave it a name derived from My name" (Abu Dawud 1694). Every person, man or woman, carries the mark of the womb they came from.','The navel is the scar of the umbilical cord, which fed you for nine months.'],
+[3,'the brain','brain',[0,0,171.5],40,'c','The brain commands every movement you choose. Tradition also calls the heart the king of the body and the limbs its soldiers (a saying of Abu Hurayra; al-Ghazali, Ihya, Book of the Wonders of the Heart).','About 86 billion neurons: 2% of the body\'s weight, using 20% of its energy.'],
+[4,'the forearms, washed in wudu','frame',[-22.8,-3,95],22,'h','"When a Muslim washes his hands, every sin his hands did comes out with the water" (Muslim 244). Purity begins with the washing of the hands and arms.','Skin on the forearm renews itself completely in about a month.'],
+[5,'the right hand, given in greeting','frame',[-23.8,-2.6,77],16,'h','"No two Muslims meet and shake hands but they are forgiven before they part" (Abu Dawud 5212). The hand of greeting gives peace.','27 bones in each hand.'],
+[6,'the skull','frame',[-5,2,172.5],30,'c','Al-Mu\'min gives safety. The skull is a sealed vault for the brain.','22 bones, most fused together after childhood.'],
+[7,'the thymus','guard',[0,-7.5,134.5],22,'c','Al-Muhaymin watches over all things. The thymus trains the T cells that watch over every cell of the body.','Largest in childhood, when it trains most of the T cells you will ever have.'],
+[8,'the spine','frame',[0,7.5,134],40,'q','"We have certainly created man in the best of stature" (95:4). The spine holds the body upright, unbending.','33 vertebrae; their S-shaped curve absorbs the shock of every step.'],
+[9,'a broken bone knitting','frame',[22.3,0.5,103],18,'w','One meaning of al-Jabbar is the one who mends what is broken: jabr is setting a broken bone, and a splint is a jabira. A broken bone knits itself whole again.','A fracture bridges with new bone in weeks and is fully remodelled within months.'],
+[10,'the voice box','senses',[0,-6,142],16,'c','Every prayer opens with the voice saying "Allahu akbar", Allah is greater.','The vocal folds vibrate about 100 to 250 times a second in speech.'],
+[11,'the thigh bone and its flesh','frame',[10.6,0,70],40,'q','"Then We made the lump into bones and clothed the bones with flesh; then We produced him as another creation. So blessed is Allah, the best of creators" (23:14).','The femur is the longest and strongest bone in the body.'],
+[12,'DNA in the cell\'s nucleus','origin',[24.9,-1.9,97.05],2.6,'c','Al-Bari\' brings things into being, each distinct from the other. The DNA coiled in every nucleus is what makes you you and no one else.','About 2 metres of DNA is folded into each nucleus.'],
+[13,'the face','senses',[-5.2,-8.6,156],18,'q','"He formed you and made your forms good" (64:3); "It is He who shapes you in the wombs as He wills" (3:6).','More than 40 muscles shape the face\'s expressions.'],
+[14,'skin healing over a wound','skin',[-10.6,-5.6,36],16,'w','The root gh-f-r means to cover; a mighfar is a helmet. Forgiveness covers over, again and again, as the skin closes over every wound.','New skin crawls across a graze from its edges within days.'],
+[15,'the vagus nerve','brain',[-2.9,-1.2,145],20,'q','"He is the Subduer over His servants" (6:18). You cannot will your heart to stop or your gut to pause; the vagus nerve runs them without asking you.','The longest cranial nerve, wandering from the brainstem to the heart, lungs and gut.'],
+[16,'the organs of new life','origin',[0,-5,85],26,'q','"He grants (yahabu) to whom He wills females, and grants to whom He wills males" (42:49). Children are a gift (hiba), the root of al-Wahhab.','Every person began as a single cell formed here.'],
+[17,'the stomach','digest',[7.5,-6.5,111],26,'q','"Indeed, it is Allah who is the Provider (ar-Razzaq), the firm possessor of strength" (51:58).','The stomach lining renews itself every few days so its own acid does not digest it.'],
+[18,'the windpipe','breath',[0,-3.6,137],18,'c','Before birth the lungs are full of fluid. The first breath opens them.','About 18 C-shaped rings of cartilage hold the windpipe open.'],
+[19,'the language areas of the brain','brain',[6.4,-3,163.5],18,'q','"And He taught Adam the names, all of them" (2:31); "He taught man what he did not know" (96:5).','Language lives mostly in the left hemisphere: Broca\'s area builds speech, Wernicke\'s area understands it.'],
+[20,'the left lung','breath',[10.5,0,127],34,'q','"Allah withholds (yaqbid) and extends (yabsut)" (2:245). The verse speaks of provision; the lungs live the same rhythm, holding and releasing every breath.','The left lung is smaller, leaving room for the heart.'],
+[21,'the right lung','breath',[-10.5,0,127],34,'q','"Allah withholds (yaqbid) and extends (yabsut)" (2:245). The verse speaks of provision; the lungs live the same rhythm, drawing in and letting go.','The right lung has three lobes, the left only two.'],
+[22,'the forehead, lowered in prostration','senses',[0,-10.3,166],14,'h','"No one humbles himself for Allah but that Allah raises him" (Muslim 2588). The forehead, the highest part of the face, is lowered to the ground.','Behind it sits the part of the brain that holds back impulses.'],
+[23,'the brow, raised from prostration','senses',[0,-8.6,170.5],14,'h','"No one humbles himself for Allah but that Allah raises him" (Muslim 2588).','The frontal bone is one of the thickest parts of the skull.'],
+[24,'the tip of the tongue','senses',[0,-8.8,150.4],10,'h','"A servant may speak a word pleasing to Allah without thinking much of it, and Allah raises him by degrees because of it; and a servant may speak a word that angers Allah without thinking much of it, and it drops him into Hell" (Bukhari 6478).','The tongue is made of eight muscles; its tip is among the most sensitive places on the body.'],
+[25,'the root of the tongue','senses',[0,-4.8,149.6],10,'h','The same hadith (Bukhari 6478): one word raises, another word brings low.','Taste buds renew about every two weeks.'],
+[26,'the cochlea, organ of hearing','senses',[-6.9,1,158.8],10,'h','In a hadith qudsi: "...I become his hearing with which he hears and his sight with which he sees..." (Bukhari 6502). "He gave you hearing, sight and hearts" (16:78): hearing is named first.','A spiral the size of a pea; a baby hears in the womb from about the sixth month.'],
+[27,'the left eye','senses',[3.3,-9.4,161],10,'h','"...his sight with which he sees..." (Bukhari 6502). "We made him hearing, seeing" (76:2).','The eye can tell apart around a million colours.'],
+[28,'the left balance organ','senses',[6.9,2.3,160.2],10,'c','A judge weighs one side against the other. The two balance organs compare left with right, and the brain rules which way is up.','Each inner ear has three fluid-filled canals set at right angles.'],
+[29,'the right balance organ','senses',[-6.9,2.3,160.2],10,'q','"Who created you, proportioned you, and balanced you (fa-\'adalak)" (82:7).','It senses every tilt and turn, keeping you upright in the dark.'],
+[30,'the capillaries','heart',[-21.8,0.8,104],12,'c','Al-Latif reaches the subtlest places, gently. Capillaries are so fine that red blood cells pass through them one at a time.','Their walls are one cell thick, and no cell in the body is far from one.'],
+[31,'the sensory nerves','brain',[-10.3,4.4,72],30,'c','Al-Khabir knows the inner reality of things. Sensory nerves report the body\'s inner state: pain, heat, stretch, position.','The sciatic nerve is the largest in the body, about as thick as a thumb.'],
+[32,'the large intestine','digest',[-9.2,-4.6,100],26,'c','Al-Halim does not hasten to punish. The gut bears what we give it, day after day.','Home to trillions of bacteria that help digest food and train the immune system.'],
+[33,'the network of blood vessels','heart',[0.6,3.4,100],30,'c','Laid end to end, the vessels of one body would run about 100,000 km, more than twice round the Earth.','The aorta, here, is as wide as a garden hose.'],
+[34,'the clot that covers a wound','skin',[-10.6,-5.6,32],16,'w','The root gh-f-r means to cover. Before skin can heal, platelets cover the wound in a clot within minutes.','Platelets live about ten days; the body makes billions every day.'],
+[35,'the biceps','frame',[20.6,-3.6,123],22,'c','Ash-Shakur rewards little with much. Muscles answer even small, steady effort by growing stronger.','Muscle fibres repair and thicken after use, mostly during rest.'],
+[36,'the forehead in prostration','senses',[0,-10.1,168.2],14,'h','With the forehead on the ground one says "Glory to my Lord, the Most High (al-A\'la)" (Muslim 772).','The forehead, nose, two hands, two knees and the toes: prostration rests on seven bones (Bukhari 812).'],
+[37,'the liver, the largest organ within','digest',[-12.5,-2,113],28,'c','The liver is the largest organ inside the body, carrying out hundreds of tasks at once.','About 1.5 kg, and it holds about a tenth of your blood at any moment.'],
+[38,'the hippocampus, keeper of memory','brain',[4,1,160.2],14,'q','"There is no soul but that it has a guardian (hafiz) over it" (86:4). In Arabic hifz is also memorising, as a hafiz memorises the Qur\'an.','It turns the day\'s experiences into lasting memories, much of it during sleep.'],
+[39,'the small intestine','digest',[-2.5,-8.6,96],26,'q','"Allah is over all things a Nourisher (muqit)" (4:85).','About 6 metres long; most nutrients are absorbed here.'],
+[40,'the pancreas','digest',[3,0,107],20,'c','Al-Hasib reckons exactly. The pancreas reads the sugar in your blood and releases insulin in the measure needed.','Its islets are only about 2% of the pancreas.'],
+[41,'skin that shivers in awe','skin',[23.4,-1.2,121],20,'q','"The skins of those who fear their Lord shiver from it; then their skins and hearts soften to the remembrance of Allah" (39:23).','Each hair has a tiny muscle that raises it when you are moved or cold.'],
+[42,'the collarbone, measure of the frame','frame',[9,-6.4,145.3],20,'q','"O man, what has deceived you about your Lord, the Generous (al-Karim), who created you, proportioned you and balanced you?" (82:6–7).','Your arm span is close to your height; the collarbones set the width of the frame.'],
+[43,'the lips','senses',[0,-10.5,148.6],10,'q','"Not a word does he utter but there is a watcher (raqib) ready beside him" (50:18).','The lips are among the most sensitive skin of the body.'],
+[44,'the palm raised in supplication','frame',[22.3,-2.4,77],16,'h','"Your Lord is modest and generous: when His servant raises his hands to Him, He is shy to return them empty" (Abu Dawud 1488; Tirmidhi 3556). "Call on Me; I will answer you" (40:60).','The palm has no hair and is thick with touch receptors.'],
+[45,'the breast (sadr)','breath',[0,-11.2,128.5],20,'q','"Whomever Allah wills to guide, He expands his breast (yashrah sadrahu) to Islam" (6:125); "Did We not expand your breast?" (94:1).','The chest widens with each breath as the ribs swing up and out.'],
+[46,'the cerebellum','brain',[0,6.4,156.4],16,'c','Wisdom is putting each thing in its right place. The cerebellum puts every movement in its exact measure.','It holds more than half of the brain\'s neurons in a tenth of its size.'],
+[47,'the arms, which embrace','frame',[-20.4,-2.4,128],24,'c','Love reaches out; the arms are the body\'s embrace.','A hug lowers stress hormones and releases oxytocin.'],
+[48,'the air sacs of the lungs','breath',[-11.5,0.6,120],18,'c','Al-Majid is glorious and generous in giving. About 480 million air sacs give the lungs an inner surface of some 70 m², folded into the chest.','Oxygen crosses into the blood through walls a fraction of a micron thick.'],
+[49,'the tailbone','origin',[0.9,7.8,84.6],14,'h','"All of the son of Adam decays except the tailbone; from it he was created and from it he will be put together again" (Bukhari 4935; Muslim 2955).','The tailbone is three to five small vertebrae fused together.'],
+[50,'the back of the hand','skin',[25,-1.6,79],16,'q','"Today We will seal their mouths, and their hands will speak to Us and their feet will bear witness" (36:65); their skins will testify too (41:20–21).','Skin is the largest organ, about 2 m² on an adult.'],
+[51,'the diaphragm, at the body\'s centre','breath',[0,-2,116],34,'q','"We will show them Our signs in the horizons and within themselves until it becomes clear to them that it is the truth (al-haqq)" (41:53).','The diaphragm is the main muscle of breathing and never rests from birth to death.'],
+[52,'the spinal cord','brain',[0,6.6,122],30,'c','Al-Wakil is the one to whom affairs are entrusted. Every message between brain and body is entrusted to the spinal cord.','About 45 cm long; signals run along it at up to 120 metres a second.'],
+[53,'the thigh muscles','frame',[-10.5,-6.3,68],32,'c','The strongest muscles of the body lift its whole weight from the ground.','The quadriceps straighten the knee with every step and stair.'],
+[54,'the Achilles tendon','frame',[10.3,4.2,12],18,'c','Al-Matin is firm. The Achilles is the strongest tendon, bearing several times body weight in each stride.','It stores and returns energy like a spring when you run.'],
+[55,'the ribcage','frame',[-13.6,-6.2,124],30,'c','Al-Waliyy, the Protecting Friend, stands close. The ribs enclose the heart and lungs.','12 pairs of ribs; they rise with every breath.'],
+[56,'the nose','senses',[0,-11.2,156],10,'h','"When one of you sneezes, let him say: al-hamdu lillah" (Bukhari 6224).','The nose warms and moistens every breath before it reaches the lungs.'],
+[57,'the cell, one of trillions','origin',[24.5,-2.3,97.4],3,'q','"And He has enumerated all things in number" (72:28).','About 37 trillion cells make one body.'],
+[58,'the tailbone','origin',[-0.9,7.2,83.4],14,'h','"...from it he was created..." (Bukhari 4935; Muslim 2955). The first structure of the embryo\'s body forms at this end.','In the embryo, the primitive streak that lays out the whole body begins here.'],
+[59,'the liver, which regrows','digest',[-7.5,-4.6,116.5],26,'q','"As We began the first creation, We will repeat it (nu\'iduh)" (21:104).','The liver can regrow to full size after much of it is removed.'],
+[60,'the bone marrow','frame',[-10.3,0.3,60],22,'q','"It is He who gives life and causes death" (40:68).','Marrow makes about 2 million new red blood cells every second.'],
+[61,'the spleen','digest',[11.6,3,113.5],22,'q','"He gives life and causes death" (57:2).','The spleen clears away worn-out red blood cells, about as many each second as are born.'],
+[62,'the aorta and the blood','heart',[0.2,-1.4,135],22,'q','"We made from water every living thing" (21:30). Blood is mostly water.','About 5 litres of blood pass through the aorta every minute at rest.'],
+[63,'the brainstem','brain',[0,2.8,155.8],14,'q','"Neither drowsiness overtakes Him nor sleep" (2:255). We sleep; our breathing and heartbeat are kept going for us.','It keeps breathing, heart rate and blood pressure running, awake or asleep.'],
+[64,'the thalamus','brain',[0,0,163.2],14,'c','Al-Wajid lacks nothing and finds whatever He wills. The thalamus is where almost every sensation is first found and passed on.','Every sense but smell passes through it on the way to the cortex.'],
+[65,'the folds of the gut','digest',[3.4,-7.6,92],22,'c','Folds and finger-like villi give the gut an inner surface of around 30 m²: a quiet abundance.','Its lining replaces itself every few days.'],
+[66,'the one heart','heart',[1.4,-4.8,123.4],28,'q','"Allah has not made for any man two hearts in his breast" (33:4).','One muscle serves the whole body, from birth to death.'],
+[67,'the finger raised for oneness','frame',[-24.3,-5,68.5],12,'h','In the sitting of prayer the right index finger is raised for the testimony that there is no god but Allah (Muslim 580).','Fingertips hold one of the densest clusters of touch receptors in the body.'],
+[68,'the pelvis, on which the body rests','frame',[-10,-1.6,93],30,'c','As-Samad is the one all things turn to and rest upon. The pelvis carries the weight of everything above it.','It bears the trunk\'s weight and passes it to the legs.'],
+[69,'the fingertips','frame',[24.3,-3.6,67.5],12,'q','"Yes, We are Able (qadirin) to restore even his fingertips" (75:4).','No two fingerprints are alike, not even in identical twins.'],
+[70,'the thumb','frame',[-22.3,-6.6,74.5],12,'c','The opposable thumb gives the hand its power to grip, hold and make.','Nine muscles move the thumb.'],
+[71,'the foot that steps forward','frame',[10.6,-13,2.6],18,'c','In every step one foot is brought forward and the other held back.','Each foot has 26 bones and 33 joints.'],
+[72,'the foot held back','frame',[-10.6,1.6,2.4],18,'c','In every step one foot is brought forward and the other held back.','The heel strikes first and takes the body\'s weight.'],
+[73,'the heart, first to work','heart',[4.6,-4.4,129.2],28,'c','The heart is the first organ to work: it starts beating about three weeks after conception, before the brain is formed.','The first beats come at about day 22.'],
+[74,'the medulla','brain',[0,3.6,152.4],14,'c','The brainstem is the last part of the brain to fall silent; doctors confirm death by its silence.','The medulla sets the rhythm of breathing.'],
+[75,'the skin, what is seen of us','skin',[-19.6,-5,144.8],22,'q','"He is the First and the Last, the Manifest and the Hidden" (57:3). The skin is what is manifest of us.','It sheds about 30,000 to 40,000 cells every hour.'],
+[76,'the hidden interior','digest',[0,-2.4,98],26,'q','"He is the First and the Last, the Manifest and the Hidden" (57:3). Most of what keeps us alive is never seen.','The mesentery folds and holds the intestines in place, unseen.'],
+[77,'the pituitary gland','guard',[0,-3,159.4],12,'c','Al-Wali governs all affairs. The pituitary governs the other glands.','Pea-sized, and called the master gland.'],
+[78,'the crown of the head','senses',[0,0,176],16,'c','The crown is the highest point of the standing body, yet in prayer it bows below the heart before the Most Exalted.','The crown of the skull is where its plates last close in infancy.'],
+[79,'the chest, where right sits at ease','heart',[-7,-11.2,130],20,'h','"Righteousness (al-birr) is good character, and sin is what wavers in your chest and you dislike people knowing of it" (Muslim 2553).','The heart sits behind the breastbone, a little to the left.'],
+[80,'the tear glands','senses',[5,-7.8,163.2],10,'h','"Two eyes the Fire will not touch: an eye that wept from fear of Allah, and an eye that kept watch in His path" (Tirmidhi 1639). Tears of repentance are a turning back.','Tear glands wash the eye with every blink.'],
+[81,'the lymph nodes','guard',[14.6,0,134],20,'c','Al-Muntaqim requites wrongdoing in full. In the lymph nodes the body\'s defences meet invaders and answer them.','About 600 lymph nodes filter the body\'s lymph.'],
+[82,'the skin, renewing itself','skin',[0,12.4,115],30,'w','The root of al-\'Afuww, \'-f-w, means to efface. The skin sheds and replaces its surface about every month, erasing marks.','You make a new outer layer of skin about every four weeks.'],
+[83,'the eyelid','senses',[3.3,-9.9,162.4],10,'c','Ar-Ra\'uf is tender in protecting. The eyelid closes before you know a threat is there.','You blink about 15 times a minute; the reflex takes about a tenth of a second.'],
+[84,'the body\'s centre of balance','frame',[0,1.4,92.4],34,'q','"Say: O Allah, Owner of Sovereignty (Malik al-Mulk), You give sovereignty to whom You will" (3:26). The whole body is a kingdom balanced around one point.','The centre of mass sits just in front of the sacrum.'],
+[85,'the face, which passes','senses',[5.2,-8.6,156],18,'q','"Everyone on earth will pass away, and there will remain the Face of your Lord, Owner of Majesty and Honour" (55:26–27). Our faces pass; His remains.','A dedicated region of the brain recognises faces.'],
+[86,'the hypothalamus','guard',[0,-2,160.8],12,'c','Al-Muqsit gives each its due share. The hypothalamus portions out heat, thirst, hunger and sleep to keep the body in balance.','It holds your core temperature near 37 °C.'],
+[87,'the great vein','heart',[-2.8,1.2,118],26,'c','Al-Jami\' gathers. The veins gather blood back from every part of the body into one vessel, the vena cava.','The largest vein, returning blood from the lower body to the heart.'],
+[88,'the stomach, which hungers','digest',[4.6,-5.6,107.5],26,'q','"O people, you are the ones in need of Allah, and Allah is the Self-Sufficient (al-Ghaniyy)" (35:15). Hunger reminds us of our need.','An empty stomach releases ghrelin, the hormone of hunger.'],
+[89,'the body\'s reserves','digest',[6,-11.6,97],22,'c','Al-Mughni enriches. The body stores reserves for lean days so it is not left in need.','Stored fat can supply energy for weeks.'],
+[90,'the epiglottis','breath',[0,-3.8,146.4],12,'c','Al-Mani\' holds back harm. The epiglottis closes the windpipe each time you swallow.','You swallow about 600 times a day.'],
+[91,'the right kidney','digest',[-6.3,5,102],20,'h','"If the whole nation gathered to harm you, they could not harm you except with what Allah has already written for you" (Tirmidhi 2516). Harm and benefit come only by His leave.','The kidneys filter about 180 litres of blood plasma a day, letting go what harms.'],
+[92,'the left kidney','digest',[6.3,5,104.5],20,'h','"If the whole nation gathered to benefit you, they could not benefit you except with what Allah has already written for you" (Tirmidhi 2516).','Almost all of what they filter, water, salts and sugar, is taken back in.'],
+[93,'the retina','senses',[-3.3,-7.8,161],10,'h','The Prophet ﷺ prayed: "O Allah, place light in my heart, light in my sight, light in my hearing..." (Muslim 763).','The retina turns light into nerve signals; its rods can respond to a single photon.'],
+[94,'the foot that walks','frame',[-10.6,-13,2.6],18,'h','In a hadith qudsi: "...his foot with which he walks..." (Bukhari 6502). "Guide us to the straight path" (1:6).','A lifetime of walking adds up to well over 100,000 km.'],
+[95,'the iris','senses',[-3.3,-9.9,160.2],10,'c','Al-Badi\' originates without any model. No two irises are alike, not even your own left and right.','The iris pattern is fixed before birth and barely changes.'],
+[96,'the tailbone, which does not decay','origin',[0,6.4,82],14,'h','"All of the son of Adam decays except the tailbone" (Bukhari 4935; Muslim 2955). Only Allah truly remains; the bone that remains is a sign of it.','Bone is the last of the body to return to the earth.'],
+[97,'the sole, touching the earth','frame',[10.6,0.6,0.6],18,'q','"From it We created you, into it We will return you" (20:55); "and We are the Inheritors" (15:23).','The sole carries the body\'s whole weight down to the ground.'],
+[98,'the forelock','brain',[0,-7.4,167.4],16,'q','"There is no creature but He holds its forelock; my Lord is on a straight path" (11:56).','Behind the forehead, the prefrontal cortex plans, weighs choices and holds back impulses.'],
+[99,'the knees','frame',[10.6,-5.2,48],22,'c','The knees bear the body\'s load through a lifetime of steps, kneeling and rising.','The knee is the largest joint in the body.']
+];
+// =====================================================================
+// ---------- BODY MODE: a human body of light, with the names in it ----------
+// =====================================================================
+const BS=new THREE.Scene(),V3=(x,y,z)=>new THREE.Vector3(x,y,z),BFULL=256,bF=()=>innerWidth<=600?285:256,bZ=()=>innerWidth<=600?101:95;
+const BPT={},BMAT={};
+const bp=(key,x,y,z,c,k,s,m=.9)=>{(BPT[key]=BPT[key]||[]).push([x,y,z,col3(c,k),s,m,1])};
+function bflush(key,par=BS,o={}){const pts=BPT[key]||[];BPT[key]=[];if(!pts.length)return null;const m=pointsMat(false,o.sharp||'5.',o.mx||26,o.nr??2.5);(BMAT[o.grp||key]=BMAT[o.grp||key]||[]).push(m);return cloud(pts,m,par)}
+const rdir=()=>{const v=V3(gauss(),gauss(),gauss());return v.normalize()};
+const ell=(c,r,n,fn,vol=0)=>{for(let i=0;i<n;i++){const d=rdir(),u=vol?Math.cbrt(Math.random())*(vol===1?1:(1-vol)+vol*Math.random()):1;const p=V3(c[0]+d.x*r[0]*u,c[1]+d.y*r[1]*u,c[2]+d.z*r[2]*u);fn(p,d,u)}};
+function crv(ctrl){return new THREE.CatmullRomCurve3(ctrl.map(p=>V3(...p)),false,'centripetal')}
+function along(ctrl,step,fn){const c=Array.isArray(ctrl)?crv(ctrl):ctrl,L=c.getLength(),n=Math.max(2,Math.ceil(L/step)),P=c.getSpacedPoints(n);P.forEach((p,i)=>fn(p,i/n,P,i));return P}
+function tube(ctrl,r,n,fn){const c=Array.isArray(ctrl)?crv(ctrl):ctrl;for(let i=0;i<n;i++){const t=Math.random(),p=c.getPointAt(t),tg=c.getTangentAt(t),a=V3(0,0,1);if(Math.abs(tg.z)>.9)a.set(1,0,0);const u=a.clone().cross(tg).normalize(),v=tg.clone().cross(u),th=Math.random()*TAU,rr=typeof r==='function'?r(t,th):r;
+ fn(p.clone().addScaledVector(u,Math.cos(th)*rr).addScaledVector(v,Math.sin(th)*rr),t)}}
+const sym=f=>{f(1);f(-1)};
+let HG,DG,IMP,FLOW,SPK,imps,flows,spks,MK,BTH,built=false;const LG=[],BRN=[],NP=[],AP=[],VP=[];
+// ---------- the names in the body ----------
+const BY={},BL=BODY.map(([n,part,sys,p,zoom,tag,note,fact])=>{const d=D[n-1],e={n,part,sys,x:p[0],y:p[1],z:p[2],zoom:n===12||n===57?zoom:Math.round(zoom*.68*10)/10,tag,note,fact,ar:d.ar,tr:d.tr,en:d.en,body:1};BY[n]=e;return e});
+const BALLAH={n:'A',ar:'الله',tr:'Allah',en:'The name of the Essence, to whom all the beautiful names belong',part:'',sys:'origin',x:0,y:0,z:95,zoom:256,tag:'q',body:1,
+ note:'"There is nothing like unto Him" (42:11). The body is not an image of Allah; it carries signs of His names in what He made: "And in yourselves. Do you not see?" (51:21)',fact:'',
+ why:'The ninety-nine names are placed below, each in the part of the body whose work shows something of its meaning. Where a verse, hadith or the Arabic root makes the link, the card quotes it; where none does, the card says so.'};
+function buildBody(){built=true;
+// ---------- the figure's shape: torso loft, limbs as tapered capsules, head ellipsoids ----------
+const TP=[[78,13,9,1],[82,15.4,10.4,1.6],[88,16.4,11,1.6],[94,15.4,10,.6],[100,14,9.6,0],[106,13.2,9.4,0],[112,13.6,10,0],[118,14.6,10.8,0],[124,15.6,11.2,0],[130,16,11.2,.3],[136,16.6,10.6,.6],[141,17.4,9.4,1],[144.5,15,8,1.4],[147,9,6.4,1.4]];
+function torsoAt(z){for(let i=0;i<TP.length-1;i++){const a=TP[i],b=TP[i+1];if(z>=a[0]&&z<=b[0]){const f=(z-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f]}}return null}
+const SE=2.5,sep=(c,e)=>Math.sign(c)*Math.pow(Math.abs(c),2/e);
+const prims=[];
+prims.push({n:20000,inside:p=>{const t=torsoAt(p.z);return t&&Math.pow(Math.abs(p.x)/t[0],SE)+Math.pow(Math.abs(p.y-t[2])/t[1],SE)<.97},
+ sample:()=>{const z=78+Math.random()*69,t=torsoAt(z),a=Math.random()*TAU;return V3(t[0]*sep(Math.cos(a),SE),t[2]+t[1]*sep(Math.sin(a),SE),z)}});
+function capsule(a,b,ra,rb,n){a=V3(...a);b=V3(...b);const ab=b.clone().sub(a),L=ab.length(),dir=ab.clone().normalize();
+ prims.push({n,inside:p=>{let t=p.clone().sub(a).dot(dir)/L;t=clamp(t,0,1);const r=ra+(rb-ra)*t;return p.distanceTo(a.clone().addScaledVector(ab,t))<r*.97},
+  sample:()=>{const t=Math.random()*1.08-.04,tt=clamp(t,0,1),c=a.clone().addScaledVector(ab,tt),r=ra+(rb-ra)*tt,d=rdir();d.addScaledVector(dir,-d.dot(dir)*(t>0&&t<1?1:0));d.normalize();return c.addScaledVector(d,r)}})}
+function ellP(c,r,n){prims.push({n,inside:p=>((p.x-c[0])/r[0])**2+((p.y-c[1])/r[1])**2+((p.z-c[2])/r[2])**2<.94,sample:()=>{const d=rdir();return V3(c[0]+d.x*r[0],c[1]+d.y*r[1],c[2]+d.z*r[2])}})}
+const FY=[-4.6,-2.3,0,2.2],FL=[8.2,9.4,8.8,7];
+ellP([0,-.6,164.5],[7.9,9.6,11.2],6000);ellP([0,-4.2,153.8],[6.2,6.4,5.2],1500);ellP([0,-10.4,157],[1.2,1.7,2.7],160);
+capsule([0,.5,145],[0,-.4,157],5.6,5.2,1500);
+sym(s=>{ellP([s*8.1,1,159.4],[.9,2.2,3.3],220);
+ capsule([s*13.5,.5,142.6],[s*18.4,.5,140.6],5.4,5,700);capsule([s*18.4,.6,140.6],[s*21,1,112],4.8,3.6,2400);capsule([s*21,1,112],[s*23,-1,86],3.6,2.5,1700);
+ ellP([s*23.6,-1.6,79],[1.5,4.4,5.6],800);FY.forEach((y,k)=>capsule([s*23.7,y,74.2],[s*(23.7+k*.1),y-.2,74.2-FL[k]],.85,.68,150));capsule([s*23,-5.2,80],[s*22.3,-7,73.6],1,.8,140);
+ capsule([s*9.6,0,88],[s*10.5,-1,48],8.6,5.2,3600);capsule([s*10.5,-1,48],[s*10.5,1.6,8],5,3,2500);ellP([s*10.6,-4.4,3.2],[4.2,11.6,3.2],1200);ellP([s*10.6,2.2,3.6],[3,3.2,3.6],300)});
+for(const P of prims)for(let i=0;i<P.n;i++){const p=P.sample();if(prims.some(Q=>Q!==P&&Q.inside(p)))continue;const v=Math.random();bp('skin',p.x,p.y,p.z,v<.12?'#a99cff':'#7c8cff',.2+.1*Math.random(),.2,1.05)}
+bflush('skin',BS,{mx:5,nr:9});
+// ---------- skeleton ----------
+const BONE='#fff0d6',bone=(x,y,z,k=.42)=>bp('bone',x,y,z,BONE,k*.75,.18,.8);
+const lbone=(a,b,r,n,epi=1.6)=>tube([a,b],(t)=>r*(1+(epi-1)*Math.exp(-((t/.08)**2))+(epi-1)*Math.exp(-(((1-t)/.08)**2))),n,p=>bone(p.x,p.y,p.z));
+ell([0,-.3,165],[7,8.6,10],2600,p=>{const e=Math.min(Math.hypot(p.x-3.3,p.y+8.2,p.z-161),Math.hypot(p.x+3.3,p.y+8.2,p.z-161));if(e>2&&!(p.z<158&&p.y<-3))bone(p.x,p.y,p.z,.3)});
+ell([0,-4.6,156.6],[5.4,5.4,4.4],700,p=>{if(p.y<-2&&p.z>154)bone(p.x,p.y,p.z,.26)});
+tube([[6,2,154.5],[5.4,-3.6,150],[2.6,-8,148.8],[0,-8.8,148.6],[-2.6,-8,148.8],[-5.4,-3.6,150],[-6,2,154.5]],.55,900,p=>bone(p.x,p.y,p.z));
+along([[3.4,-7.6,151.4],[0,-9,151.2],[-3.4,-7.6,151.4]],.18,p=>bone(p.x,p.y,p.z,.55));along([[3.4,-7.4,149.8],[0,-8.7,149.8],[-3.4,-7.4,149.8]],.18,p=>bone(p.x,p.y,p.z,.55));
+const SPINE=crv([[0,6.4,82],[0,5.6,88],[0,4.4,96],[0,5.2,106],[0,7,118],[0,7.4,128],[0,6.4,138],[0,4.6,146],[0,3.6,153]]);
+for(let i=0;i<=26;i++){const t=.1+i*.033,p=SPINE.getPointAt(Math.min(t,1));const w=1.4+(1-t)*.8;ell([0,p.y-1.2,p.z],[w,w*.8,.75],70,q=>bone(q.x,q.y,q.z,.5));along([[0,p.y,p.z],[0,p.y+2.6,p.z-.8]],.15,q=>bone(q.x,q.y,q.z,.4));sym(s=>along([[0,p.y,p.z],[s*2.4,p.y+.8,p.z]],.15,q=>bone(q.x,q.y,q.z,.35)))}
+for(let i=0;i<500;i++){const u=Math.random(),v=Math.random()*(1-u);bone((u-.5)*7*(1-v*1.6),6+v*2,93-v*9-u*.5,.45)}
+along([[0,6.6,84],[0,7,82.6],[0,6.4,81.4]],.1,p=>bone(p.x,p.y,p.z,.6));
+const ribs=[];for(let i=0;i<12;i++){const zb=142.4-i*3.25,pm=i<7?Math.PI:i<10?Math.PI*(.92-.04*(i-7)):1.7;sym(s=>{const pts=[];for(let j=0;j<=14;j++){const ph=j/14*pm,z=zb-7.4*(ph/Math.PI)-(i>8?1:0),t=torsoAt(z)||torsoAt(zb);pts.push([s*t[0]*.84*Math.sin(ph),-1.2+t[1]*.84*Math.cos(ph)+(1-ph/Math.PI)*.6,z])}
+ ribs.push(pts);tube(pts,.42,520,p=>bone(p.x,p.y,p.z,.4));if(i<10){const e=pts[pts.length-1];along([e,[s*1.2,-10.8,Math.max(121,zb-8.4)]],.15,p=>bp('bone',p.x,p.y,p.z,'#bfe6ff',.3,.18))}})}
+tube([[0,-10.9,141.6],[0,-11.3,131],[0,-11,121]],(t)=>t<.25?1.4:.85,700,p=>bone(p.x,p.y,p.z,.45));
+sym(s=>{tube([[s*1.4,-8.6,144.6],[s*8.6,-7.8,145.6],[s*15,-4,145],[s*17.2,-1.6,144.2]],.55,420,p=>bone(p.x,p.y,p.z));
+ for(let i=0;i<700;i++){const u=Math.random(),v=Math.random()*(1-u);bone(s*(5.6+u*9.6+v*2.6),8.4-u*1.6+Math.abs(u-.4)*.6,140.6-v*16+u*1.4,.36)}
+ ell([s*9.4,0,90.6],[6.4,6.8,6],1600,p=>{if(p.z>88.4&&!(p.y<-4&&Math.abs(p.x)<5))bone(p.x,p.y,p.z,.34)});
+ tube([[s*8.6,-1.2,86.6],[s*6.6,-5.4,84],[s*1.4,-7,83]],.7,360,p=>bone(p.x,p.y,p.z));tube([[s*9.2,1.8,86],[s*7.8,2.6,83],[s*4,2,82.2]],.6,260,p=>bone(p.x,p.y,p.z));
+ lbone([s*18,.6,140],[s*21,1,113],.9,900);lbone([s*21.3,0,111],[s*23.3,-1.8,86.2],.55,500);lbone([s*20.6,2,111.4],[s*22.8,.6,86.2],.5,500);
+ lbone([s*8.4,0,87],[s*10.5,-.8,49.4],1.25,1400,1.5);along([[s*8.4,0,87],[s*7.2,.2,88.4]],.1,p=>ell([p.x,p.y,p.z],[.9,.9,.9],12,q=>bone(q.x,q.y,q.z,.5)));
+ ell([s*10.6,-4.8,49],[1.6,.6,2],160,p=>bone(p.x,p.y,p.z,.5));lbone([s*10.4,-1.4,47],[s*10.4,1,7.4],.95,1000,1.5);lbone([s*12.2,.6,46],[s*11.8,1.6,8],.45,420);
+ FY.forEach((y,k)=>{lbone([s*23.4,-1.2+(y+1)*.3,85],[s*23.7,y,74.4],.3,90,1.4);lbone([s*23.7,y,74.2],[s*(23.7+k*.1),y-.2,74.6-FL[k]],.26,110,1.5)});lbone([s*23,-2.6,84.6],[s*22.4,-6.8,74],.32,120);
+ for(let k=0;k<5;k++)lbone([s*10.5,.4,5],[s*(10.5+(k-2)*1.05),-14.6+Math.abs(k-1.5)*.6,1.6],.3,170,1.3);ell([s*10.5,2.6,2.2],[1.6,2.2,1.8],180,p=>bone(p.x,p.y,p.z,.4))});
+for(let i=0;i<1200;i++){const s=Math.random()<.5?1:-1,t=.15+Math.random()*.7,a=V3(s*8.4,0,87),b=V3(s*10.5,-.8,49.4),p=a.lerp(b,t);const d=rdir().multiplyScalar(.45*Math.random());bp('marrow',p.x+d.x,p.y+d.y,p.z+d.z,'#ff5a62',.5,.16)}
+bflush('bone',BS,{mx:7,nr:4});bflush('marrow',BS,{mx:8,nr:2});
+// ---------- muscles: faint fibre bundles ----------
+function muscle(a,b,r,n,flat=1,c='#ff8f7f',k=.1){a=V3(...a);b=V3(...b);const ab=b.clone().sub(a),dir=ab.clone().normalize(),u=V3(0,0,1).cross(dir).normalize();if(u.lengthSq()<.1)u.set(1,0,0);const v=dir.clone().cross(u);
+ for(let f=0;f<n/26;f++){const th=Math.random()*TAU,rr=Math.sqrt(Math.random());for(let j=0;j<26;j++){const t=j/25,pr=Math.pow(Math.sin(Math.PI*t),.6)*r*rr,p=a.clone().addScaledVector(ab,t).addScaledVector(u,Math.cos(th)*pr).addScaledVector(v,Math.sin(th)*pr*flat);bp('muscle',p.x,p.y,p.z,c,k,.22)}}}
+sym(s=>{muscle([s*14.6,0,144],[s*20.6,0,130],3.4,1300);muscle([s*19.8,-2.6,136],[s*21,-1.8,114],2.3,1000);muscle([s*19.2,3,137],[s*21.2,3,114],2.4,1000);muscle([s*21.4,-.6,110],[s*23,-1.6,90],1.9,800);muscle([s*21,2,110],[s*22.8,1,90],1.6,600);
+ for(let z=124;z<=142;z+=1.4)muscle([s*1.2,-10.6,z],[s*16.4,-3,139.4],.9,90,.5);
+ muscle([s*3,-11,123],[s*2.2,-10.4,88],2.2,1300,.35);muscle([s*9.2,-4.2,85],[s*10.6,-5,52],3.9,2200);muscle([s*9.6,5,85],[s*10.6,3,52],3.4,1600);muscle([s*7.4,7,93],[s*10.2,7.6,81],4.4,1500,.7);
+ muscle([s*10.6,3.8,47],[s*10.4,3.6,22],3,1300);muscle([s*11.4,-2.6,46],[s*11,-2.4,12],1.4,600);muscle([s*1.2,-6,142],[s*6.4,0,156],.9,400);
+ for(let z=122;z<=152;z+=2)muscle([0,7.8,z],[s*16,3.4,142],1,90,.4);muscle([s*12,-1,128],[s*15,1,108],1.6,500,.5)});
+sym(s=>tube([[s*10.4,3.6,22],[s*10.4,3.6,12],[s*10.4,3.2,4]],.5,500,p=>bp('muscle',p.x,p.y,p.z,'#ffe6c0',.4,.18)));
+bflush('muscle',BS,{mx:6,nr:5});
+// ---------- nervous system ----------
+const NC='#7fe3ff';
+function nerve(ctrl,k=.8,tw=.55,sz=.15){const P=along(ctrl,.22,(p)=>bp('nerve',p.x+gauss()*.05,p.y+gauss()*.05,p.z+gauss()*.05,NC,k,sz));NP.push(P);
+ if(tw)for(let i=8;i<P.length-4;i+=8)if(Math.random()<tw)twig(P[i],k*.6,2+Math.random()*3,1);return P}
+function twig(p,k,len,depth,key='nerve',c=NC){const d=rdir(),q=p.clone();const n=Math.ceil(len/.25);for(let i=0;i<n;i++){d.add(V3(gauss()*.25,gauss()*.25,gauss()*.25)).normalize();q.addScaledVector(d,.25);bp(key,q.x,q.y,q.z,c,k*(1-i/n*.6),.11);if(depth&&i===Math.floor(n*.6))twig(q.clone(),k*.7,len*.6,depth-1,key,c)}}
+const CORD=along(SPINE,.2,()=>{}).filter(p=>p.z>103&&p.z<153);CORD.forEach(p=>{for(let j=0;j<4;j++)bp('nerve',p.x+gauss()*.18,p.y+.2+gauss()*.18,p.z,NC,.9,.16)});NP.push(CORD.slice().reverse());
+for(let j=0;j<10;j++){const s=(j%2?1:-1)*(j/10);nerve([[0,6.4,104],[s*1.4,6.8,96],[s*2.2,6.6,88]],.5,0,.1)}
+for(let i=0;i<ribs.length;i++){const r=ribs[i];nerve(r.map(p=>[p[0]*.94,p[1]*.94-.2,p[2]-.9]),.45,.35,.11)}
+sym(s=>{
+ const md=nerve([[s*1,6.4,143],[s*6,4,142],[s*12,1.5,141],[s*17.5,-.5,138],[s*20,-1.8,124],[s*21.3,-1.2,112],[s*22.6,-2,98],[s*23.4,-2.2,86],[s*23.6,-2.6,80]]);
+ FY.slice(0,3).forEach((y,k)=>nerve([[s*23.6,-2.6,80],[s*23.7,y,74],[s*(23.7+k*.1),y-.3,74.6-FL[k]]],.7,0,.1));
+ nerve([[s*12,1.5,141],[s*18,1.8,134],[s*20,2.4,120],[s*20.8,2.6,112],[s*22.2,1.4,98],[s*23.2,.6,86],[s*23.8,1.6,80]]);FY.slice(2).forEach((y,k)=>nerve([[s*23.8,1.6,80],[s*23.7,y,74],[s*23.9,y-.3,74.6-FL[k+2]]],.7,0,.1));
+ nerve([[s*12,1.5,141],[s*18.5,2.8,132],[s*20.4,.8,118],[s*21.8,.2,110],[s*22.8,-.6,96],[s*23.2,-3.4,84],[s*22.4,-6.8,74]]);
+ nerve([[s*1,6.6,100],[s*5,3,94],[s*8,-3.5,85],[s*9.6,-5,72],[s*10.2,-4.4,58]]);
+ nerve([[s*1,6.6,94],[s*5,7,88],[s*9,5.5,82],[s*10,4.6,66],[s*10.4,3,50]],.9,.6,.2);
+ nerve([[s*10.4,3,50],[s*10.4,2.4,30],[s*10.2,2.2,12],[s*10.4,0,3],[s*10.6,-6,1.4]]);for(let k=0;k<5;k++)nerve([[s*10.6,-6,1.4],[s*(10.6+(k-2)*1.05),-14.4,1.8]],.6,0,.1);
+ nerve([[s*10.4,3,50],[s*12,.5,46],[s*11.6,-2.6,30],[s*10.8,-2.6,10],[s*10.6,-7,4.6],[s*10.6,-13,3]]);
+ nerve([[s*3.3,-8,161],[s*2,-4,161.3],[0,-1.5,161.5]],1,0,.14);
+ [[[s*7,0,156],[s*6.4,-5,156],[s*4,-8.8,154]],[[s*7,0,157],[s*6,-6,161],[s*3.5,-9.4,166]],[[s*7,0,156],[s*5.5,-5,151],[s*2,-9.4,149]],[[s*6,1,158],[s*5.5,-3,163],[s*3,-6.5,170]]].forEach(c=>nerve(c,.6,.4,.1));
+ nerve([[s*1.4,2.6,153],[s*2.9,-1.2,147],[s*3,-1.2,140],[s*2.4,-1,133],[s*1.6,.6,122],[s*1.8,.2,114],[5,-4,111],[2,-6,104],[0,-6,98]],.9,.5,.14);
+ nerve([[s*2.4,-1,133],[s*8,0,129]],.6,.4,.1)});
+nerve([[2.4,-1,133],[3,-3,128]],.7,0,.12);
+// brain: two folded hemispheres, cerebellum, brainstem
+sym(s=>ell([s*3.4,-.5,165.6],[3.7,8.2,6.4],7500,(p,d)=>{if(s*p.x<.25)return;const f=Math.abs(Math.sin(p.y*1.7+Math.sin(p.z*1.3)*2.2+p.x*.6)*Math.sin(p.z*1.9+Math.cos(p.y*.9)*1.6));const q=V3(p.x,p.y,p.z);q.lerp(V3(s*3.4,-.5,165.6),(1-f)*.08);if(q.z<160.5&&q.y>2)return;bp('brain',q.x,q.y,q.z,f>.55?'#bfe8ff':'#6f9cff',.2+.38*f,.15);if(Math.random()<.03)BRN.push(q)}));
+ell([0,-.5,164.6],[5.6,7,5],2500,p=>bp('brain',p.x,p.y,p.z,'#9fd8ff',.12,.2),1);
+ell([0,5.8,157.2],[5,3,2.6],2600,p=>{const st=.5+.5*Math.sin(p.z*9+p.y*3);bp('brain',p.x,p.y,p.z,'#a8dcff',.2+.35*st,.13)});
+tube([[0,1.6,161],[0,2.6,157],[0,3.6,151.6]],(t)=>1.3-t*.4,1500,p=>bp('brain',p.x,p.y,p.z,'#a8e8ff',.45,.13));
+ell([0,0,163.2],[1.2,1.6,1],260,p=>bp('brain',p.x,p.y,p.z,'#e8f6ff',.55,.13),1);sym(s=>tube([[s*3,3,159.4],[s*4,1,160.2],[s*3.6,-1.8,160.6]],.5,320,p=>bp('brain',p.x,p.y,p.z,'#e6dcff',.6,.12)));
+bflush('nerve',BS,{mx:8,nr:2});bflush('brain',BS,{mx:7,nr:3,grp:'nerve'});
+// ---------- heart and blood ----------
+const AC='#ff4058',VC='#5b74ff';
+function vessel(ctrl,key,c,k,list,tw=.5,sz=.15){const P=along(ctrl,.22,p=>bp(key,p.x+gauss()*.04,p.y+gauss()*.04,p.z+gauss()*.04,c,k,sz));list.push(P);if(tw)for(let i=10;i<P.length-4;i+=9)if(Math.random()<tw)twig(P[i],k*.55,1.4+Math.random()*2.6,1,key,c);return P}
+const art=(c,k=.8,tw=.5,sz=.15)=>vessel(c,'artery',AC,k,AP,tw,sz),vein=(c,k=.55,tw=.35,sz=.14)=>vessel(c,'vein',VC,k,VP,tw,sz);
+tube([[2.6,-3.4,129],[1.4,-3.4,133.5],[0,-1.6,136.4],[1,1.8,135.6],[1.4,3.8,131],[1.2,4,120],[.8,3.6,108],[.4,3,98],[0,2.4,93]],(t)=>1.2-t*.5,2600,p=>bp('artery',p.x,p.y,p.z,AC,.7,.17));
+AP.push(along([[2.6,-3.4,129],[1.4,-3.4,133.5],[0,-1.6,136.4],[1,1.8,135.6],[1.4,3.8,131],[1.2,4,120],[.8,3.6,108],[.4,3,98],[0,2.4,93]],.22,()=>{}));
+sym(s=>{
+ const cr=art([[s*1.2,-1.2,136.2],[s*2.6,-2.2,142],[s*3.2,-2.4,149],[s*3.8,-1,154.5],[s*4.2,1,158]]);
+ art([[s*3.8,-1,154.5],[s*5.6,-6,155],[s*3.4,-9,152]],.6);art([[s*4.2,1,158],[s*6.6,0,163],[s*5,-4,169],[s*1,-6,172]],.6);art([[s*3.4,-1.6,152],[s*2,-.6,158],[s*1.2,.2,161.4],[s*3,-2,166],[s*2.6,2,168]],.6,.8);
+ art([[s*1.4,-1,136],[s*6,-1.6,140],[s*12,-1.4,141],[s*17,-1.4,138.5],[s*19.8,-2,124],[s*21.2,-1.6,112],[s*22.4,-1.8,99],[s*23.3,-2.4,87],[s*23.5,-2.8,80]]);
+ FY.forEach((y,k)=>art([[s*23.5,-2.8,80],[s*23.6,y,75.6],[s*(23.7+k*.1),y-.3,75-FL[k]]],.55,0,.1));
+ art([[0,2.4,93],[s*4,1,90],[s*7.6,-1.6,86],[s*9.3,-4.2,80],[s*10,-3.2,66],[s*10.4,.6,52],[s*10.5,1.8,46],[s*10.6,.6,30],[s*10.4,-.6,12],[s*10.6,-4,3.6],[s*10.6,-11,2.6]]);
+ art([[1,3.6,104.5],[s*3.5,4.4,104.5],[s*5.6,5,s>0?104.5:102]],.7,.6);art([[3,-2,128.4],[s*5,-.6,130],[s*9,0,128]],.6,.9);
+ vein([[s*4.6,-2.4,157],[s*4,-2.8,149],[s*3.4,-2.6,142],[s*2,-2,137],[-1.6,-2,133]]);
+ vein([[-1.6,-2,133],[s*6,-.6,140.6],[s*12,-.4,140.8],[s*17,-.2,138],[s*19.6,-.6,124],[s*21.6,0,112],[s*22.6,-.6,99],[s*23.4,-1.2,87],[s*23.8,-1,80]]);
+ vein([[-2.6,1.4,93],[s*4.6,2,90],[s*8,-.4,86],[s*9.8,-3.2,80],[s*10.6,-2,66],[s*10.8,1.8,52],[s*10.9,2.8,46],[s*10.9,1.6,30],[s*10.8,.4,12],[s*10.9,-3,4],[s*10.8,-10,3.2]]);
+ vein([[s*5.6,5.6,104],[-2.8,1.6,104]],.5,0)});
+vein([[-1.6,-2,133],[-2,-2.4,129],[-.5,-3,126]],.7,0,.2);vein([[-2.6,1.4,93],[-2.8,1.6,104],[-2.8,1,116],[-1.8,-1.6,123],[.5,-2.6,125]],.7,.2,.22);
+art([[.8,2.6,108],[.5,-2,104],[0,-5,98],[-1,-6,92]],.6,1);
+bflush('artery',BS,{mx:8,nr:2,grp:'blood'});bflush('vein',BS,{mx:8,nr:2,grp:'blood'});
+// the heart itself, beating
+HG=new THREE.Group();HG.position.set(2.6,-3.6,126.4);HG.quaternion.setFromUnitVectors(V3(0,0,-1),V3(.55,-.45,-.7).normalize());BS.add(HG);
+ell([0,0,-.6],[3.6,3,4.8],4200,(p,d,u)=>bp('heart',p.x,p.y,p.z*(p.z<-.6?1:.9),u>.86?'#ff6070':'#d8304a',u>.86?.6:.22,.2),.35);
+ell([-1.6,1.4,2.8],[2.2,2,1.8],900,p=>bp('heart',p.x,p.y,p.z,'#ff5a6a',.4,.2),.4);ell([1.8,1.6,2.6],[2,1.8,1.6],800,p=>bp('heart',p.x,p.y,p.z,'#ff5a6a',.4,.2),.4);
+for(let k=0;k<3;k++)along([[3.2,-.6,2.6],[2.6-k,-2.6,0],[1.6-k*1.4,-2.8,-3],[.4-k,-1.6,-5.2]],.12,p=>bp('heart',p.x,p.y,p.z,'#ffc0c8',.8,.11));
+bflush('heart',HG,{mx:9,nr:2,grp:'blood'});
+// ---------- breath: windpipe, bronchial trees, lungs, diaphragm ----------
+tube([[0,-5,147],[0,-3.8,141],[0,-2.6,133.6]],1,1600,(p)=>{const ring=Math.sin(p.z*7)>.3;bp('air',p.x,p.y,p.z,'#d8f0ff',ring?.6:.18,.14)});
+
+sym(s=>{const g=new THREE.Group();g.position.set(s*9.6,.2,127.4);BS.add(g);LG.push(g);
+ const inL=(x,y,z)=>{const top=z>3?1-(z-3)/15:1,rx=5.8*top,ry=6.8*top;let r=(x/rx)**2+(y/ry)**2+(z/11.6)**2;if(s*x<-3.6)return false;if(s>0&&Math.hypot(x+5,y+3.4,z+2.4)<4.4)return false;return r<1};
+ for(let i=0;i<9000;i++){const x=rnd(-6,6),y=rnd(-7,7),z=rnd(-11.6,11.6);if(!inL(x,y,z))continue;const edge=!inL(x*1.1,y*1.1,z*1.06);bp('lung',x,y,z,edge?'#cfe8ff':'#8fb8ff',edge?.32:.09,.26)}
+ const br=(p,d,len,dep)=>{let q=p.clone(),n=Math.ceil(len/.18);for(let i=0;i<n;i++){q.addScaledVector(d,.18);if(!inL(q.x,q.y,q.z)&&dep>1)break;bp('air',q.x,q.y,q.z,'#e6f6ff',.62-dep*.04,.13-dep*.008)}
+  if(dep<8)for(const sg of[1,-1]){const ax=rdir().cross(d).normalize(),nd=d.clone().applyAxisAngle(ax,sg*(.35+Math.random()*.25)).normalize();br(q,nd,len*.76,dep+1)}};
+ const st=V3(-s*5.4,-2.6,6.2);along([[-s*9.6,-2.8,6.2],[-s*7,-2.3,4.6],[-s*4.6,-1.6,2.6]].map(a=>[a[0],a[1]-.2,a[2]]),.18,p=>bp('air',p.x,p.y,p.z,'#e6f6ff',.6,.14));
+ br(V3(-s*4.6,-1.6,2.6),V3(s*.5,.1,-.85).normalize(),4.6,1);br(V3(-s*4.6,-1.6,2.6),V3(s*.6,.3,.5).normalize(),3,2);
+ bflush('lung',g,{mx:9,nr:5,grp:'breath'});bflush('air',g,{mx:8,nr:2,grp:'breath'})});
+bflush('air',BS,{mx:8,nr:2,grp:'breath'});
+DG=new THREE.Group();BS.add(DG);for(let i=0;i<3200;i++){const a=Math.random()*TAU,r=Math.sqrt(Math.random()),t=torsoAt(114);const x=Math.cos(a)*r*t[0]*.92,y=Math.sin(a)*r*t[1]*.9;bp('dia',x,y,114.6+4.6*(1-r*r)-(Math.hypot(x-2,y+3)<4?1.4:0),'#ff9a8a',.14+.12*r,.24)}bflush('dia',DG,{mx:8,nr:4,grp:'breath'});
+// ---------- digestion ----------
+const DC='#ffb36b';
+tube([[0,-1.6,147],[0,.6,138],[.6,.8,128],[1.6,.2,118],[3.6,-2.4,114.6]],.7,1200,p=>bp('gut',p.x,p.y,p.z,DC,.35,.15));
+tube([[3.6,-2.6,114.6],[7,-4.2,116],[10,-5.6,113],[10,-6.6,108.5],[7,-7,105.8],[3,-6.4,106.6],[0,-5.2,108],[-1.6,-4.4,108.6]],(t)=>1.1+2.8*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.3)),.7),3200,p=>bp('gut',p.x,p.y,p.z,'#ffc27a',.32,.2));
+tube([[-1.6,-4.4,108.6],[-3.4,-3,107],[-3.6,-2,103],[-1,-2,101.6],[2,-1,103]],.9,800,p=>bp('gut',p.x,p.y,p.z,DC,.3,.16));
+{const C=[];for(let j=0;j<8;j++){const dir=j%2?-1:1;for(let i=0;i<=9;i++){const x=dir*(-7+i*1.55);C.push([x,-6.2+Math.sin(x*1.3+j)*1.5,103-j*2.1+Math.sin(x*2.1+j*1.7)*.8])}}tube(C,1.05,9000,p=>bp('gut',p.x,p.y,p.z,'#ffc27a',.24,.17))}
+tube([[-8.6,-4,90],[-9.6,-4.4,100],[-9.4,-5,108.6],[-5,-8.4,108],[0,-9.2,106.6],[5,-8.4,108],[9.6,-4.2,110.4],[10,-2.6,102],[9.8,-3,92],[7,-5,87],[3,-3,86],[0,1,85],[0,3,82]],(t)=>2.1*(1+.18*Math.sin(t*90)),5200,p=>bp('gut',p.x,p.y,p.z,'#ffa560',.28,.2));
+ell([-6,-3,114.6],[9.4,7,5],7000,(p,d,u)=>{if(p.x>6.4)return;const top=1-clamp((p.x+2)/14,0,1)*.5;if(Math.abs(p.z-114.6)>5*top+.4)return;bp('liver',p.x,p.y,p.z,u>.9?'#e07a50':'#a84a30',u>.9?.42:.14,.24)},.6);
+ell([-6.6,-7,110],[1,1.2,2],200,p=>bp('liver',p.x,p.y,p.z,'#c8d860',.4,.16));
+tube([[-2.4,-1,106.6],[1,0,107.4],[5,.6,108.4],[9,1.6,110]],(t)=>1.3-t*.6,1300,p=>bp('liver',p.x,p.y,p.z,'#ffd08a',.36,.17));
+ell([11.6,3,113.5],[2,3.6,4.8],1300,(p,d,u)=>bp('liver',p.x,p.y,p.z,'#d06a8a',u>.85?.5:.2,.2),.5);
+sym(s=>{const z=s>0?104.5:102;ell([s*6.3,5,z],[2.6,1.6,5],1600,(p,d,u)=>{if(s*(p.x-s*6.3)<-1.6&&Math.abs(p.z-z)<1.6)return;bp('kidney',p.x,p.y,p.z,u>.85?'#ff9a7a':'#c85a4a',u>.85?.55:.22,.18)},.5);
+ ell([s*5.8,4.6,z+5.4],[1.4,1,.8],150,p=>bp('gland',p.x,p.y,p.z,'#ffd27a',.5,.13));along([[s*5,4.6,z-3],[s*4,3,95],[s*2.6,-2,86]],.25,p=>bp('kidney',p.x,p.y,p.z,'#ffcf8a',.35,.11))});
+ell([0,-5.6,84],[3.6,3,2.8],900,p=>bp('kidney',p.x,p.y,p.z,'#ffe08a',.22,.18));
+bflush('gut',BS,{mx:9,nr:3,grp:'digest'});bflush('liver',BS,{mx:9,nr:3,grp:'digest'});bflush('kidney',BS,{mx:9,nr:3,grp:'digest'});
+// ---------- glands and defence ----------
+sym(s=>ell([s*1.7,-5.2,140],[1,.8,2],260,p=>bp('gland',p.x,p.y,p.z,'#9dffb0',.45,.14),.6));
+ell([0,-7.2,134.5],[2.4,1,3],600,p=>bp('gland',p.x,p.y,p.z,'#9dffb0',.32,.16),.7);
+[[0,-3,159.4,.55],[0,-2,160.8,.7],[0,3,162.2,.45]].forEach(g=>ell(g.slice(0,3),[g[3],g[3],g[3]],160,p=>bp('gland',p.x,p.y,p.z,'#ffd27a',.75,.1),1));
+const LN=[];sym(s=>{[[s*4.6,-3.4,147],[s*5,-1,144],[s*14.6,0,134],[s*13.8,-1.6,131],[s*7,-6,84],[s*6,-5.6,87],[s*1.6,-1,100]].forEach(c=>{LN.push(c);ell(c,[.6,.6,.6],90,p=>bp('lymph',p.x,p.y,p.z,'#9dffb0',.6,.12),1)});
+ along([[s*14.6,0,134],[s*19,-.4,124],[s*21.4,.2,110],[s*22.8,-.6,92]],.4,p=>bp('lymph',p.x,p.y,p.z,'#7fe0a0',.22,.1));along([[s*7,-6,84],[s*9.8,-4,70],[s*10.4,-3,48],[s*10.6,-1,20]],.4,p=>bp('lymph',p.x,p.y,p.z,'#7fe0a0',.22,.1));
+ along([[0,5,100],[0,5,120],[.6,4,134],[s*2,-1,138]],.3,p=>bp('lymph',p.x,p.y,p.z,'#7fe0a0',.28,.1))});
+bflush('gland',BS,{mx:9,nr:2,grp:'guard'});bflush('lymph',BS,{mx:8,nr:2,grp:'guard'});
+// ---------- senses ----------
+sym(s=>{ell([s*3.3,-8.2,161],[1.2,1.2,1.2],900,(p,d)=>{if(d.y<-.93)return;bp('sense',p.x,p.y,p.z,d.y<-.7?'#8fc0ff':'#eef4ff',d.y<-.7?.9:.3,.1)});
+ along({getLength:()=>2*Math.PI*.55*3,getSpacedPoints:n=>{const r=[];for(let i=0;i<=n;i++){const t=i/n,a=t*TAU*2.6,rr=.6-.42*t;r.push(V3(s*6.9+Math.cos(a)*rr*.5,1+Math.sin(a)*rr,158.8+t*.5))}return r}},.04,p=>bp('sense',p.x,p.y,p.z,'#d9c8ff',.9,.06));
+ for(let k=0;k<3;k++)for(let i=0;i<70;i++){const a=i/70*TAU,c=[s*6.9,2.3,160.2],r=.42;const v=k===0?[0,Math.cos(a)*r,Math.sin(a)*r]:k===1?[Math.cos(a)*r,0,Math.sin(a)*r]:[Math.cos(a)*r,Math.sin(a)*r,0];bp('sense',c[0]+v[0],c[1]+v[1],c[2]+v[2],'#d9c8ff',.9,.06)}
+ along([[s*8.4,1,159.4],[s*7.4,1,159.2]],.08,p=>bp('sense',p.x,p.y,p.z,'#c9b6ff',.5,.1));
+ ell([s*5,-7.8,163.2],[.6,.4,.4],80,p=>bp('sense',p.x,p.y,p.z,'#9ad0ff',.7,.09),1)});
+ell([0,-6.4,150],[2.2,3.6,1.1],1200,(p,d,u)=>bp('sense',p.x,p.y,p.z,'#ff8aa0',u>.8?.45:.15,.16),.5);
+along([[1.2,-10.4,149],[0,-10.9,148.6],[-1.2,-10.4,149]],.06,p=>bp('sense',p.x,p.y,p.z,'#ffb0c0',.5,.1));
+along([[0,-5.8,162],[0,-3,162.4],[0,0,162]],.1,p=>bp('sense',p.x,p.y,p.z,'#c9b6ff',.6,.1));
+bflush('sense',BS,{mx:9,nr:1.5,grp:'senses'});
+// ---------- the cell, with its nucleus and a strand of DNA ----------
+const CELLC=V3(24.7,-2.1,97.2);
+ell([0,0,0],[.5,.5,.42],1400,(p,d,u)=>bp('cell',CELLC.x+p.x,CELLC.y+p.y,CELLC.z+p.z,u>.92?'#ffd27a':'#a88a50',u>.92?.5:.08,.012,.6),.15);
+ell([0,0,0],[.17,.17,.17],500,p=>bp('cell',CELLC.x+p.x,CELLC.y+p.y,CELLC.z+p.z,'#c9b6ff',.4,.008,.5));
+for(let i=0;i<400;i++){const t=i/400,a=t*TAU*4,z=(t-.5)*.26;for(const o of[0,Math.PI])bp('cell',CELLC.x+Math.cos(a+o)*.035,CELLC.y-.0+Math.sin(a+o)*.035,CELLC.z+z,'#ffe2a0',.9,.006,.4);if(i%12===0)along([[CELLC.x+Math.cos(a)*.035,CELLC.y+Math.sin(a)*.035,CELLC.z+z],[CELLC.x-Math.cos(a)*.035,CELLC.y-Math.sin(a)*.035,CELLC.z+z]],.006,p=>bp('cell',p.x,p.y,p.z,'#9fe8ff',.6,.004,.3))}
+bflush('cell',BS,{mx:30,nr:.05,grp:'origin'});
+// ---------- moving light: nerve impulses, blood, thoughts ----------
+function dyn(n,c,s,m){const pts=[];for(let i=0;i<n;i++)pts.push([0,0,0,col3(c,1),s,m,1]);const o=cloud(pts,pointsMat(false,'6.',16,1),BS);return o}
+IMP=dyn(260,'#e8fbff',.22,1.6);FLOW=dyn(520,'#ff6a7a',.2,1.3);SPK=dyn(120,'#dff4ff',.5,1.6);
+(BMAT.nerve=BMAT.nerve||[]).push(IMP.material,SPK.material);(BMAT.blood=BMAT.blood||[]).push(FLOW.material);
+imps=[...Array(260)].map(()=>({P:NP[Math.floor(Math.random()*NP.length)],i:Math.random(),v:(.4+Math.random()*.8)*(Math.random()<.5?1:-1)}));
+flows=[...Array(520)].map((_,j)=>{const A=j<360;const L=A?AP:VP;return{P:L[Math.floor(Math.random()*L.length)],i:Math.random(),v:(A?1:-1)*(.12+Math.random()*.12),a:A}});
+spks=[...Array(120)].map(()=>({p:BRN[Math.floor(Math.random()*BRN.length)],t:Math.random()*2}));
+// ---------- solid organ shells: glowing outlines that make each organ's shape clear up close ----------
+{const FV=LD[0]+'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-mv.xyz;gl_Position=projectionMatrix*mv;'+LD[1]+'}';
+const FF=LD[2]+'uniform vec3 uC;uniform float uK;uniform float uA;varying vec3 vN;varying vec3 vV;void main(){'+LD[3]+'vec3 N=normalize(vN),V=normalize(vV);float c=abs(dot(N,V));float f=pow(1.-c,2.8);float d=max(dot(N,normalize(vec3(.35,.55,.75))),0.);gl_FragColor=vec4(uC*(f*.85+d*.16+.03)*uA*uK*smoothstep(.0,.6,length(vV)),1.);}';
+const fmat=(grp,c,a)=>{const m=new THREE.ShaderMaterial({uniforms:{uC:{value:V3(...col3(c,1))},uK:{value:1},uA:{value:a}},vertexShader:FV,fragmentShader:FF,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});(BMAT[grp]=BMAT[grp]||[]).push(m);return m};
+const em=(c,r,col,grp,a,par=BS,def,seg=[48,32])=>{const g=new THREE.SphereGeometry(1,seg[0],seg[1]),P=g.attributes.position;for(let i=0;i<P.count;i++){let v=[P.getX(i)*r[0],P.getY(i)*r[1],P.getZ(i)*r[2]];if(def)v=def(...v);P.setXYZ(i,...v)}g.computeVertexNormals();const m=new THREE.Mesh(g,fmat(grp,col,a));m.position.set(...c);par.add(m);return m};
+const tm=(ctrl,rf,col,grp,a,segs=160,rad=14,par=BS)=>{const c=crv(ctrl),g=new THREE.TubeGeometry(c,segs,1,rad,false),P=g.attributes.position;for(let i=0;i<=segs;i++){const t=i/segs,p=c.getPointAt(t),r=typeof rf==='function'?rf(t):rf;for(let j=0;j<=rad;j++){const k=i*(rad+1)+j,v=V3(P.getX(k),P.getY(k),P.getZ(k)).sub(p).multiplyScalar(r).add(p);P.setXYZ(k,v.x,v.y,v.z)}}g.computeVertexNormals();const m=new THREE.Mesh(g,fmat(grp,col,a));par.add(m);return m};
+// heart, aorta
+em([0,0,-.6],[3.6,3,4.8],'#ff5a6a','blood',.95,HG);em([-1.6,1.4,2.8],[2.2,2,1.8],'#ff6a78','blood',.7,HG);em([1.8,1.6,2.6],[2,1.8,1.6],'#ff6a78','blood',.7,HG);
+tm([[2.6,-3.4,129],[1.4,-3.4,133.5],[0,-1.6,136.4],[1,1.8,135.6],[1.4,3.8,131],[1.2,4,120],[.8,3.6,108],[.4,3,98],[0,2.4,93]],t=>1.25-t*.5,'#ff4058','blood',.55,220);
+tm([[-2.6,1.4,93],[-2.8,1.6,104],[-2.8,1,116],[-1.8,-1.6,123],[.5,-2.6,125]],1.1,'#5b74ff','blood',.45);
+// lungs, windpipe
+[1,-1].forEach((s,j)=>em([0,0,0],[5.8,6.8,11.6],'#9fc8ff','breath',.45,LG[j],(x,y,z)=>{const top=z>3?1-(z-3)/15:1;x*=top;y*=top;if(s*x<-3.6)x=-s*3.6+(x+s*3.6)*.15;if(s>0){const d=Math.hypot(x+5,y+3.4,z+2.4);if(d<4.6){x+=(-5-x)*0+ (x+5)/d*(4.6-d)*.9}}return[x,y,z]},[64,48]));
+tm([[0,-5,147],[0,-3.8,141],[0,-2.6,133.6]],1.05,'#d8f0ff','breath',.55,60);
+// digestion
+tm([[0,-1.6,147],[0,.6,138],[.6,.8,128],[1.6,.2,118],[3.6,-2.4,114.6]],.75,'#ffb36b','digest',.4,120);
+tm([[3.6,-2.6,114.6],[7,-4.2,116],[10,-5.6,113],[10,-6.6,108.5],[7,-7,105.8],[3,-6.4,106.6],[0,-5.2,108],[-1.6,-4.4,108.6]],t=>1.1+2.8*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.3)),.7),'#ffc27a','digest',.6,200,24);
+tm([[-1.6,-4.4,108.6],[-3.4,-3,107],[-3.6,-2,103],[-1,-2,101.6],[2,-1,103]],.9,'#ffb36b','digest',.5,80);
+{const C=[];for(let j=0;j<8;j++){const dir=j%2?-1:1;for(let i=0;i<=9;i++){const x=dir*(-7+i*1.55);C.push([x,-6.2+Math.sin(x*1.3+j)*1.5,103-j*2.1+Math.sin(x*2.1+j*1.7)*.8])}}tm(C,1.05,'#ffc27a','digest',.2,900,10)}
+tm([[-8.6,-4,90],[-9.6,-4.4,100],[-9.4,-5,108.6],[-5,-8.4,108],[0,-9.2,106.6],[5,-8.4,108],[9.6,-4.2,110.4],[10,-2.6,102],[9.8,-3,92],[7,-5,87],[3,-3,86],[0,1,85],[0,3,82]],t=>2.1*(1+.18*Math.sin(t*90)),'#ffa560','digest',.3,700,14);
+em([-6,-3,114.6],[9.4,7,5],'#e07a50','digest',.5,BS,(x,y,z)=>{const xw=x-6;x=Math.min(x,12.4);const top=1-clamp((xw+2)/14,0,1)*.5;return[x,y,z*top]},[64,40]);
+em([-6.6,-7,110],[1,1.2,2],'#c8d860','digest',.6);
+tm([[-2.4,-1,106.6],[1,0,107.4],[5,.6,108.4],[9,1.6,110]],t=>1.3-t*.6,'#ffd08a','digest',.6,80);
+em([11.6,3,113.5],[2,3.6,4.8],'#d06a8a','digest',.55);
+[1,-1].forEach(s=>{const z=s>0?104.5:102;em([s*6.3,5,z],[2.6,1.6,5],'#ff9a7a','digest',.6,BS,(x,y,zz)=>{if(s*x<-1.2&&Math.abs(zz)<1.8)x=-s*1.2+(x+s*1.2)*.2;return[x,y,zz]})});
+em([0,-5.6,84],[3.6,3,2.8],'#ffe08a','digest',.4);
+// brain
+[1,-1].forEach(s=>em([s*3.4,-.5,165.6],[3.7,8.2,6.4],'#8fc0ff','nerve',.28,BS,(x,y,z)=>{const X=x+s*3.4,Y=y-.5,Z=z+165.6;const f=Math.abs(Math.sin(Y*1.7+Math.sin(Z*1.3)*2.2+X*.6)*Math.sin(Z*1.9+Math.cos(Y*.9)*1.6));const k=1-(1-f)*.07;return[x*k,y*k,z*k]},[160,120]));
+em([0,5.8,157.2],[5,3,2.6],'#a8dcff','nerve',.35,BS,(x,y,z)=>{const k=1-.05*(.5+.5*Math.sin((z+157.2)*9+(y+5.8)*3));return[x*k,y*k,z*k]},[96,64]);
+tm([[0,1.6,161],[0,2.6,157],[0,3.6,151.6]],t=>1.3-t*.4,'#a8e8ff','nerve',.5,60);
+// senses and glands
+[1,-1].forEach(s=>{em([s*3.3,-8.2,161],[1.2,1.2,1.2],'#eef4ff','senses',.55);em([s*3.3,-9.3,161],[.62,.15,.62],'#8fc0ff','senses',.9);em([s*1.7,-5.2,140],[1,.8,2],'#9dffb0','guard',.6)});
+em([0,-6.4,150],[2.2,3.6,1.1],'#ff8aa0','senses',.55);em([0,-7.2,134.5],[2.4,1,3],'#9dffb0','guard',.45);
+[[0,-3,159.4,.55],[0,-2,160.8,.7],[0,3,162.2,.45]].forEach(g=>em(g.slice(0,3),[g[3],g[3],g[3]],'#ffd27a','guard',.8));
+}
+MK=cloud(BL.map(e=>[e.x,e.y,e.z,col3('#ffe2a0',1),.32,3.4,0]),pointsMat(true,'9.',14,0),BS);
+BTH=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffd27a,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}));
+BTH.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(30*6),3));BTH.frustumCulled=false;BS.add(BTH);
+applyBF()}
+const bfilt=new Set(),GRP={brain:['nerve'],senses:['senses'],heart:['blood'],breath:['breath'],digest:['digest'],frame:['bone','muscle','marrow'],skin:['skin'],guard:['guard'],origin:['origin']};
+const dimB=e=>bfilt.size&&!bfilt.has(e.sys)?.12:1;
+function applyBF(){}
+function focusFade(){let on=null;if(bfilt.size){on=new Set();bfilt.forEach(s=>GRP[s].forEach(g=>on.add(g)))}else if(sel&&sel.n!=='A'){on=new Set(GRP[sel.sys])}
+ for(const k in BMAT){const tg=!on||on.has(k)?1:bfilt.size?(k==='skin'?.5:.1):(k==='skin'?.3:.28);for(const m of BMAT[k])m.uniforms.uK.value+=(tg-m.uniforms.uK.value)*.06}}
+let bT=0;
+function bodyStep(real){const dt=real*(paused?0:speed);bT+=dt;
+ const ph=(bT*1.15)%1,beat=Math.exp(-(((ph-.04)/.05)**2))+.55*Math.exp(-(((ph-.22)/.05)**2));HG.scale.setScalar(1+.07*beat);
+ const br=Math.sin(bT*TAU/4.4);LG.forEach(g=>g.scale.set(1+.03*br,1+.02*br,1+.05*br));DG.position.z=-1.1*br;
+ const ip=IMP.geometry.attributes.position;imps.forEach((m,j)=>{m.i+=m.v*dt*40/m.P.length;if(m.i>1||m.i<0){m.P=NP[Math.floor(Math.random()*NP.length)];m.i=m.v>0?0:1}const f=m.i*(m.P.length-1),a=m.P[Math.floor(f)],b=m.P[Math.min(m.P.length-1,Math.floor(f)+1)],k=f-Math.floor(f);ip.setXYZ(j,a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,a.z+(b.z-a.z)*k)});ip.needsUpdate=true;
+ const fp=FLOW.geometry.attributes.position,fc=FLOW.geometry.attributes.color,push=.35+1.6*beat;flows.forEach((m,j)=>{m.i+=m.v*dt*push*30/m.P.length;if(m.i>1||m.i<0){const L=m.a?AP:VP;m.P=L[Math.floor(Math.random()*L.length)];m.i=m.v>0?0:1}const f=m.i*(m.P.length-1),a=m.P[Math.floor(f)];fp.setXYZ(j,a.x,a.y,a.z);const c=m.a?[1,.32,.4]:[.4,.5,1];fc.setXYZ(j,c[0]*(.6+.6*beat),c[1],c[2])});fp.needsUpdate=fc.needsUpdate=true;
+ const sp=SPK.geometry.attributes.position,sc=SPK.geometry.attributes.color;spks.forEach((s,j)=>{s.t-=dt;if(s.t<0){s.t=.4+Math.random()*1.6;s.p=BRN[Math.floor(Math.random()*BRN.length)]}const k=Math.max(0,Math.sin(s.t/2*Math.PI))**6;sp.setXYZ(j,s.p.x,s.p.y,s.p.z);sc.setXYZ(j,.85*k,.95*k,k)});sp.needsUpdate=sc.needsUpdate=true;
+ const mc=MK.geometry.attributes.color;BL.forEach((e,j)=>{const k=dimB(e)*(e===sel?1.6:e===hov?1.3:.75+.25*Math.sin(bT*1.4+j));const c=col3(e===sel?'#ffd27a':SYS[e.sys].c,k);const g=col3('#ffe2a0',k);mc.setXYZ(j,(c[0]+g[0])/2,(c[1]+g[1])/2,(c[2]+g[2])/2)});mc.needsUpdate=true;
+ const P=BTH.geometry.attributes.position;let m=0;if(sel&&sel.n!=='A')for(const o of BL)if(o!==sel&&o.sys===sel.sys&&m<30){P.setXYZ(m*2,sel.x,sel.y,sel.z);P.setXYZ(m*2+1,o.x,o.y,o.z);m++}BTH.geometry.setDrawRange(0,m*2);P.needsUpdate=true;
+ bloom.strength=.7;focusFade()}
+function pickB(x,y){let best=null,bd=1e9;for(const e of BL){if(!e.S)continue;const d=Math.hypot(e.X-x,e.Y-y);if(d<14&&d<bd){bd=d;best=e}}return best}
+function overlayB(){ox.clearRect(0,0,W,H);ox.textAlign='center';ox.textBaseline='top';ox.lineJoin='round';
+ for(const e of BL)proj(e);
+ for(const e of[sel,hov])if(e&&e.S&&e.n!=='A'){ox.strokeStyle=e===sel?'rgba(255,210,122,.9)':'rgba(255,255,255,.45)';ox.lineWidth=1.3;ox.beginPath();ox.arc(e.X,e.Y,9,0,TAU);ox.stroke()}
+ const boxes=[],free=(x,y,w,h)=>{for(const q of boxes)if(x<q[0]+q[2]&&x+w>q[0]&&y<q[1]+q[3]&&y+h>q[1])return false;boxes.push([x,y,w,h]);return true};
+ const cand=BL.filter(e=>e.S&&e.X>-60&&e.X<W+60&&e.Y>-30&&e.Y<H+30&&(e===sel||e===hov||(labels&&dimB(e)===1&&(!sel||sel.n==='A'||e.sys===sel.sys)))).sort((a,b)=>((b===sel||b===hov)-(a===sel||a===hov))||a.D-b.D);
+ ox.lineWidth=3.5;ox.strokeStyle='rgba(2,3,9,.85)';
+ for(const e of cand){const strong=e===sel||e===hov,L=[];
+  if(showAr)L.push([e.ar,`${strong?20:15}px Amiri, serif`,strong?25:20,strong?'#ffe3a6':'#f3ecda']);
+  L.push([e.en,`${strong?15:12}px Jost, sans-serif`,strong?18:15,strong?'#ffe3a6':'#f3ecda']);
+  if(showTr)L.push([e.tr,`${strong?12.5:11}px Jost, sans-serif`,14,'#cfc9dc']);
+  if(showObj)L.push([e.part,`italic ${strong?12.5:11}px Jost, sans-serif`,14,'#9d99b2']);
+  let y=e.Y+8,w=0,h=0;for(const l of L){ox.font=l[1];w=Math.max(w,ox.measureText(l[0]).width);h+=l[2]}
+  if(!free(e.X-w/2-2,y,w+4,h)&&!strong)continue;
+  for(const l of L){ox.font=l[1];ox.strokeText(l[0],e.X,y);ox.fillStyle=l[3];ox.fillText(l[0],e.X,y);y+=l[2]}}}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function selB(e){sel=e;if(!e){card.hidden=true;return}follow=true;goal=null;$('follow').setAttribute('aria-pressed','true');$('follow').hidden=e.n==='A';openDrawer(false);
+ tix=typeof e.n==='number'?e.n:0;tourShow();const named=e.n!=='A',S_=SYS[e.sys];
+ $('cMeta').textContent=named?`Name ${e.n} of 99 · ${S_.name}`:'The name above all';
+ $('cAr').textContent=e.ar;$('cAr').hidden=false;$('cAr').style.color=named?S_.c:'#fff3d6';$('cAr').classList.toggle('ar-only',named);
+ $('cTr').textContent=showTr||!named?e.tr:e.en;$('cEn').textContent=e.en;$('cEn').hidden=!(showTr||!named);
+ $('cObj').hidden=!named;$('cObj').innerHTML=named?`Placed in <b>${esc(e.part)}</b>`:'';$('cFact').textContent=e.fact||'';$('cFact').hidden=!e.fact;
+ $('cNote').hidden=false;$('cNote').innerHTML=`<span class="tag">${TAG[e.tag]}</span>${esc(e.note)}`;$('cWhy').textContent=e.why||S_.why;
+ const L=named?BL.filter(o=>o!==e&&o.sys===e.sys).map(o=>`${lk(o)} (${esc(o.part)})`):[];
+ $('rel').innerHTML=named?`<li>${L.join(', ')}</li>`:'<li>All ninety-nine names are placed in the body below</li>';
+ card.hidden=false;card.scrollTop=0;cam.tdist=named?e.zoom:bF();if(!named){goal={x:0,y:0,z:bZ()};follow=false;cam.tpitch=.05}}
+// ---------- switching between the universe and the body ----------
+const camSave={};
+function setMode(m){if(m===mode)return;if(m==='b'&&!built){$('load').textContent='Drawing the body…';$('load').classList.remove('gone');setTimeout(()=>{buildBody();$('load').classList.add('gone');setMode('b')},60);return}camSave[mode]={T:{...cam.T},yaw:cam.yaw,pitch:cam.pitch,dist:cam.dist,tdist:cam.tdist};mode=m;sel=null;hov=null;goal=null;card.hidden=true;
+ document.body.classList.toggle('bmode',m==='b');$('mU').setAttribute('aria-pressed',m==='u');$('mB').setAttribute('aria-pressed',m==='b');RP.scene=m==='b'?BS:scene;
+ const s=camSave[m];if(s){cam.T={...s.T};cam.yaw=s.yaw;cam.pitch=s.pitch;cam.dist=s.dist;cam.tdist=s.tdist}else{cam.T={x:0,y:0,z:bZ()};cam.yaw=0;cam.pitch=.05;cam.dist=1400;cam.tdist=bF();cam.tpitch=null}
+ $('tgOb').textContent=m==='b'?'Body parts':'Objects';$('relH').textContent=m==='b'?'Works with':'Interacting now';fillNames();go(tix);if(!tix&&m==='b'&&s){goal={x:0,y:0,z:bZ()};cam.tdist=bF()}}
+$('mU').onclick=()=>setMode('u');$('mB').onclick=()=>setMode('b');
+$('bchips').innerHTML=Object.entries(SYS).map(([k,S_])=>`<button class="chip" data-s="${k}" aria-pressed="false" style="--c:${S_.c}"><i></i>${S_.name}<em>${BL.filter(e=>e.sys===k).length}</em></button>`).join('');
+$('bchips').addEventListener('click',ev=>{const c=ev.target.closest('.chip');if(!c)return;const k=c.dataset.s;bfilt.has(k)?bfilt.delete(k):bfilt.add(k);c.setAttribute('aria-pressed',bfilt.has(k));applyBF()});
+
+window.__sky={B,by,D,cam,select,setView,openDrawer,go,setTog,setMode,selB,BY};
+step(0);log('Drag to turn the sky; tap any light to see its name.');requestAnimationFrame(frame);
+}
+</script>
+</body></html>
